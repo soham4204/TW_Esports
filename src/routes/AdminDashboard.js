@@ -1530,8 +1530,7 @@ const AdminDashboard = () => {
                                     <p className="text-xs text-gray-400">Cumulative points from start till end</p>
                                 </div>
 
-                                {leaderboards[selectedTournament.id]?.length > 0 ? (
-                                    <details className="mb-4 bg-gray-950/70 border border-gray-800 rounded-xl overflow-hidden group">
+                                <details className="mb-4 bg-gray-950/70 border border-gray-800 rounded-xl overflow-hidden group">
                                         <summary className="p-3.5 cursor-pointer font-bold text-sm text-yellow-400 hover:bg-gray-800/50 flex items-center justify-between transition-colors">
                                             <span className="flex items-center gap-2">
                                                 <Zap size={16} className="text-yellow-400" />
@@ -1564,6 +1563,9 @@ const AdminDashboard = () => {
                                             </div>
                                         </div>
                                     </details>
+
+                                {leaderboards[selectedTournament.id]?.length > 0 ? (
+                                    
 
                                     <div className="border border-gray-800 rounded-xl overflow-hidden bg-gray-950/60">
                                         <table className="w-full text-left text-sm">
