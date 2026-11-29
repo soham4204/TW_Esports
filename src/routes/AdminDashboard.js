@@ -526,6 +526,9 @@ const AdminDashboard = () => {
                     brawlStarsName: data.brawlStarsName || null,
                     playerName: data.discordUsername || data.teamName || data.brawlStarsName || ('#' + cleanTag),
                     totalScore: 0,
+                    totalTrophiesGained: 0,
+                    totalTrophiesLost: 0,
+                    eligibleBattlesCount: 0,
                     matchesPlayed: 0
                 });
             });
@@ -557,6 +560,9 @@ const AdminDashboard = () => {
                     discordUsername: discordName,
                     discordId: data.discordId || existing.discordId,
                     totalScore: isNaN(score) ? 0 : score,
+                    totalTrophiesGained: Number(data.totalTrophiesGained) || 0,
+                    totalTrophiesLost: Number(data.totalTrophiesLost) || 0,
+                    eligibleBattlesCount: Number(data.eligibleBattlesCount) || (isNaN(matches) ? 0 : matches),
                     matchesPlayed: isNaN(matches) ? 0 : matches
                 });
             });
@@ -1525,13 +1531,48 @@ const AdminDashboard = () => {
                                 </div>
 
                                 {leaderboards[selectedTournament.id]?.length > 0 ? (
+                                    <details className="mb-4 bg-gray-950/70 border border-gray-800 rounded-xl overflow-hidden group">
+                                        <summary className="p-3.5 cursor-pointer font-bold text-sm text-yellow-400 hover:bg-gray-800/50 flex items-center justify-between transition-colors">
+                                            <span className="flex items-center gap-2">
+                                                <Zap size={16} className="text-yellow-400" />
+                                                <span>Tournament Scoring Rules & Calculation Verification Reference</span>
+                                            </span>
+                                            <ChevronDown size={16} className="text-gray-400 group-open:rotate-180 transition-transform" />
+                                        </summary>
+                                        <div className="p-4 border-t border-gray-800 space-y-3 text-xs">
+                                            <p className="text-gray-300">
+                                                Tournament scoring is calculated per-brawler based on battle log trophy gains/losses during active tournament play (on or after player registration).
+                                            </p>
+                                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-400 flex justify-between"><span>&lt; 800</span><strong className="text-gray-500">0 pts</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>800–999</span><strong className="text-yellow-400">1x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>1000–1199</span><strong className="text-yellow-400">1.5x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>1200–1399</span><strong className="text-yellow-400">2x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>1400–1599</span><strong className="text-yellow-400">3.5x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>1600–1799</span><strong className="text-yellow-400">5x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>1800–1999</span><strong className="text-yellow-400">8x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>2000–2199</span><strong className="text-yellow-400">14x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>2200–2399</span><strong className="text-yellow-400">20x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>2400–2599</span><strong className="text-yellow-400">28x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-gray-300 flex justify-between"><span>2600–2799</span><strong className="text-yellow-400">36x</strong></div>
+                                                <div className="bg-gray-900 p-2 rounded border border-gray-800 text-amber-400 flex justify-between"><span>2800+</span><strong className="text-amber-400">48x</strong></div>
+                                            </div>
+                                            <div className="bg-gray-900/60 p-2.5 rounded border border-gray-800 space-y-1 text-[11px] text-gray-400">
+                                                <div><strong className="text-rose-400">🔻 Trophy Loss:</strong> Fixed penalty of -1 point per trophy lost regardless of bracket.</div>
+                                                <div><strong className="text-blue-400">⚖️ Split Ranges:</strong> Battles crossing brackets calculate each bracket independently (e.g. 990 to 1010 = 10×1 + 10×1.5 = 25 pts).</div>
+                                                <div><strong className="text-red-400">🚫 Duels Excluded:</strong> Duels matches are strictly excluded (0 pts awarded). Excluded matches appear in player history with reason.</div>
+                                            </div>
+                                        </div>
+                                    </details>
+
                                     <div className="border border-gray-800 rounded-xl overflow-hidden bg-gray-950/60">
                                         <table className="w-full text-left text-sm">
                                             <thead className="bg-gray-800/80 text-gray-400 text-xs uppercase tracking-wider border-b border-gray-800">
                                                 <tr>
                                                     <th className="py-3 px-4">Rank</th>
                                                     <th className="py-3 px-4">Player / Tag</th>
-                                                    <th className="py-3 px-4 text-center">Matches</th>
+                                                    <th className="py-3 px-4 text-center text-emerald-400">Trophies (+ / -)</th>
+                                                    <th className="py-3 px-4 text-center">Eligible Battles</th>
                                                     <th className="py-3 px-4 text-right">Total Points</th>
                                                     <th className="py-3 px-4 text-center">Admin Action</th>
                                                 </tr>
@@ -1549,6 +1590,11 @@ const AdminDashboard = () => {
                                                                 <div className="font-bold text-white">{getAdminPlayerDisplayName(player)}</div>
                                                                 <div className="text-xs font-mono text-slate-400">{tag}</div>
                                                             </td>
+                                                            <td className="py-3 px-4 text-center font-mono">
+                                                                <span className="text-emerald-400 font-bold">+{player.totalTrophiesGained || 0}</span>
+                                                                <span className="text-gray-500 mx-1">/</span>
+                                                                <span className="text-rose-400 font-bold">-{player.totalTrophiesLost || 0}</span>
+                                                            </td>
                                                             <td className="py-3 px-4 text-center">
                                                                 <button
                                                                     onClick={() => fetchPlayerMatchHistory(selectedTournament.id, player)}
@@ -1556,11 +1602,11 @@ const AdminDashboard = () => {
                                                                     title="Click to view match history"
                                                                 >
                                                                     <Eye size={12} className="text-indigo-400" />
-                                                                    <span>{player.matchesPlayed || 0}</span>
+                                                                    <span>{player.eligibleBattlesCount || player.matchesPlayed || 0}</span>
                                                                 </button>
                                                             </td>
                                                             <td className="py-3 px-4 text-right">
-                                                                <span className="text-base font-black text-yellow-400">
+                                                                <span className="text-base font-black font-mono text-yellow-400">
                                                                     {(player.totalScore || 0).toLocaleString()}
                                                                 </span>
                                                                 <span className="text-xs text-gray-500 ml-1">pts</span>
@@ -1693,149 +1739,239 @@ const AdminDashboard = () => {
             </div>
 
             {/* ========================================================================= */}
-            {/* PLAYER MATCH HISTORY MODAL */}
+            {/* PLAYER MATCH HISTORY & SCORING MODAL */}
             {/* ========================================================================= */}
-            {historyPlayer && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-                    <div className="bg-gray-900 border border-gray-800 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[85vh] flex flex-col">
-                        {/* Modal Header */}
-                        <div className="flex items-start justify-between pb-4 border-b border-gray-800">
-                            <div>
-                                <div className="flex items-center gap-2 mb-1">
-                                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                                        Player Match History
-                                    </span>
-                                    <span className="text-xs text-gray-400 font-mono">
-                                        {selectedTournament?.name}
-                                    </span>
-                                </div>
-                                <h3 className="text-2xl font-black text-white">
-                                    {getAdminPlayerDisplayName(historyPlayer)}
-                                </h3>
-                                <p className="text-xs font-mono text-yellow-400 mt-0.5">
-                                    {historyPlayer.playerTag || historyPlayer.id}
-                                </p>
-                            </div>
-                            <button
-                                onClick={() => setHistoryPlayer(null)}
-                                className="p-2 hover:bg-gray-800 text-gray-400 hover:text-white rounded-xl transition-colors"
-                            >
-                                <X size={20} />
-                            </button>
-                        </div>
+            {historyPlayer && (() => {
+                const totalScore = playerMatches.reduce((acc, m) => acc + (m.pointsAwarded !== undefined ? m.pointsAwarded : (m.score || 0)), 0);
+                const eligibleMatches = playerMatches.filter(m => !m.isExcluded && !((m.gameMode || m.mode || '').toLowerCase().includes('duel'))).length;
+                const trophiesGained = playerMatches.reduce((acc, m) => acc + ((m.trophyChange > 0 && !m.isExcluded) ? m.trophyChange : 0), 0);
+                const trophiesLost = playerMatches.reduce((acc, m) => acc + ((m.trophyChange < 0 && !m.isExcluded) ? Math.abs(m.trophyChange) : 0), 0);
+                const excludedDuelsCount = playerMatches.filter(m => m.isExcluded || ((m.gameMode || m.mode || '').toLowerCase().includes('duel'))).length;
 
-                        {/* Player Stats Ribbon inside Modal */}
-                        <div className="grid grid-cols-3 gap-3 my-4">
-                            <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-3 text-center">
-                                <p className="text-[10px] uppercase font-bold text-gray-400">Total Matches</p>
-                                <p className="text-xl font-black font-mono text-blue-400 mt-0.5">
-                                    {playerMatches.length}
-                                </p>
-                            </div>
-                            <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-3 text-center">
-                                <p className="text-[10px] uppercase font-bold text-gray-400">Total Score</p>
-                                <p className="text-xl font-black font-mono text-yellow-400 mt-0.5">
-                                    {playerMatches.reduce((acc, m) => acc + (m.score || 0), 0).toLocaleString()}
-                                    <span className="text-xs text-gray-500 font-normal ml-1">pts</span>
-                                </p>
-                            </div>
-                            <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-3 flex items-center justify-center">
+                // Aggregate Brawlers Used
+                const brawlersSummary = {};
+                playerMatches.forEach(m => {
+                    const bName = m.brawlerName || 'Unknown';
+                    if (!brawlersSummary[bName]) {
+                        brawlersSummary[bName] = { name: bName, matches: 0, points: 0, trophies: 0 };
+                    }
+                    brawlersSummary[bName].matches++;
+                    brawlersSummary[bName].points += (m.pointsAwarded !== undefined ? m.pointsAwarded : (m.score || 0));
+                    brawlersSummary[bName].trophies += (m.trophyChange || 0);
+                });
+                const brawlersList = Object.values(brawlersSummary);
+
+                return (
+                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+                        <div className="bg-gray-900 border border-gray-800 rounded-2xl max-w-3xl w-full p-6 shadow-2xl relative max-h-[88vh] flex flex-col">
+                            {/* Modal Header */}
+                            <div className="flex items-start justify-between pb-4 border-b border-gray-800">
+                                <div>
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                            Tournament Scoring & Match Details
+                                        </span>
+                                        <span className="text-xs text-gray-400 font-mono">
+                                            {selectedTournament?.name}
+                                        </span>
+                                    </div>
+                                    <h3 className="text-2xl font-black text-white">
+                                        {getAdminPlayerDisplayName(historyPlayer)}
+                                    </h3>
+                                    <p className="text-xs font-mono text-yellow-400 mt-0.5">
+                                        {historyPlayer.playerTag || historyPlayer.id}
+                                    </p>
+                                </div>
                                 <button
-                                    onClick={handleSyncHistoryPlayer}
-                                    disabled={syncingPlayer !== null}
-                                    className="w-full py-2 px-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md"
+                                    onClick={() => setHistoryPlayer(null)}
+                                    className="p-2 hover:bg-gray-800 text-gray-400 hover:text-white rounded-xl transition-colors"
                                 >
-                                    <RefreshCw size={13} className={syncingPlayer ? 'animate-spin' : ''} />
-                                    <span>{syncingPlayer ? 'Syncing...' : 'Sync Score'}</span>
+                                    <X size={20} />
+                                </button>
+                            </div>
+
+                            {/* Stats Ribbon inside Modal */}
+                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 my-4">
+                                <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-2.5 text-center">
+                                    <p className="text-[10px] uppercase font-bold text-gray-400">Total Score</p>
+                                    <p className="text-lg font-black font-mono text-yellow-400 mt-0.5">
+                                        {totalScore.toLocaleString()}
+                                        <span className="text-[10px] text-gray-500 font-normal ml-0.5">pts</span>
+                                    </p>
+                                </div>
+                                <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-2.5 text-center">
+                                    <p className="text-[10px] uppercase font-bold text-gray-400">Eligible Battles</p>
+                                    <p className="text-lg font-black font-mono text-blue-400 mt-0.5">
+                                        {eligibleMatches}
+                                    </p>
+                                </div>
+                                <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-2.5 text-center">
+                                    <p className="text-[10px] uppercase font-bold text-gray-400">Trophies (+ / -)</p>
+                                    <p className="text-sm font-black font-mono mt-0.5">
+                                        <span className="text-emerald-400">+{trophiesGained}</span>
+                                        <span className="text-gray-500 mx-0.5">/</span>
+                                        <span className="text-rose-400">-{trophiesLost}</span>
+                                    </p>
+                                </div>
+                                <div className="bg-gray-950/70 border border-gray-800 rounded-xl p-2.5 text-center">
+                                    <p className="text-[10px] uppercase font-bold text-gray-400">Excluded (Duels)</p>
+                                    <p className={`text-lg font-black font-mono mt-0.5 ${excludedDuelsCount > 0 ? 'text-red-400 font-bold' : 'text-gray-500'}`}>
+                                        {excludedDuelsCount}
+                                    </p>
+                                </div>
+                                <div className="col-span-2 sm:col-span-1 bg-gray-950/70 border border-gray-800 rounded-xl p-2.5 flex items-center justify-center">
+                                    <button
+                                        onClick={handleSyncHistoryPlayer}
+                                        disabled={syncingPlayer !== null}
+                                        className="w-full py-2 px-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md"
+                                    >
+                                        <RefreshCw size={12} className={syncingPlayer ? 'animate-spin' : ''} />
+                                        <span>{syncingPlayer ? 'Syncing...' : 'Sync Score'}</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Brawlers Used Summary */}
+                            {brawlersList.length > 0 && (
+                                <div className="mb-3 p-2.5 bg-gray-950/60 rounded-xl border border-gray-800/80">
+                                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                                        <Users size={12} className="text-indigo-400" /> Brawlers Used by Player:
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {brawlersList.map(b => (
+                                            <span key={b.name} className="px-2.5 py-1 rounded-lg bg-gray-900 border border-gray-800 text-xs font-mono text-gray-300">
+                                                <strong className="text-white font-sans">{b.name}</strong>: {b.matches} battles ({b.trophies >= 0 ? `+${b.trophies}` : b.trophies}🏆, {b.points >= 0 ? `+${b.points}` : b.points}pts)
+                                            </span>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Matches Content / List */}
+                            <div className="flex-1 overflow-y-auto space-y-2 pr-1 -mr-1">
+                                {loadingMatches ? (
+                                    <div className="py-16 text-center text-gray-400">
+                                        <RefreshCw size={24} className="animate-spin mx-auto text-indigo-400 mb-2" />
+                                        <p className="text-sm">Loading match history from tournament battle logs...</p>
+                                    </div>
+                                ) : historyError ? (
+                                    <div className="p-4 bg-red-900/30 border border-red-800 rounded-xl text-red-200 text-sm text-center">
+                                        {historyError}
+                                    </div>
+                                ) : playerMatches.length === 0 ? (
+                                    <div className="py-12 text-center text-gray-400 bg-gray-950/40 rounded-xl border border-dashed border-gray-800">
+                                        <Clock size={32} className="mx-auto mb-2 opacity-30 text-gray-400" />
+                                        <p className="font-bold text-sm text-gray-300">No scored matches found</p>
+                                        <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+                                            No tournament games have been logged yet for tag <span className="font-mono text-yellow-400">{historyPlayer.playerTag || historyPlayer.id}</span>. Click "Sync Score" to fetch recent battles.
+                                        </p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-2">
+                                        {playerMatches.map((m, idx) => {
+                                            const isExcluded = m.isExcluded || (m.gameMode || m.mode || '').toLowerCase().includes('duel');
+                                            const pts = m.pointsAwarded !== undefined ? m.pointsAwarded : (m.score || 0);
+                                            const isGain = (m.trophyChange || 0) > 0;
+                                            const isLoss = (m.trophyChange || 0) < 0;
+
+                                            return (
+                                                <div 
+                                                    key={m.id || idx} 
+                                                    className={`p-3.5 bg-gray-950/70 border border-gray-800 hover:border-gray-700 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                                                        isExcluded ? 'bg-red-950/20 border-red-900/40' : ''
+                                                    }`}
+                                                >
+                                                    <div className="flex items-start gap-3">
+                                                        <div className="text-xs font-mono font-bold text-gray-500 w-6 text-center pt-0.5">
+                                                            #{idx + 1}
+                                                        </div>
+                                                        <div>
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                <span className="font-bold text-white text-sm">
+                                                                    {m.brawlerName || 'Brawler'}
+                                                                </span>
+                                                                {m.brawlerId && (
+                                                                    <span className="text-[10px] text-gray-500 font-mono">
+                                                                        (ID: {m.brawlerId})
+                                                                    </span>
+                                                                )}
+                                                                <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-gray-300 capitalize font-medium">
+                                                                    {(m.gameMode || m.mode || 'Battle').replace(/([A-Z])/g, ' $1').trim()}
+                                                                </span>
+                                                                {isExcluded ? (
+                                                                    <span className="text-[11px] px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30 font-bold">
+                                                                        ❌ Excluded: {m.exclusionReason || 'Duels mode is excluded'} (0 pts)
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className={`text-[11px] px-2 py-0.5 rounded font-black tracking-wide ${
+                                                                        isGain 
+                                                                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
+                                                                            : isLoss
+                                                                            ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                                                                            : 'bg-gray-700/50 text-gray-300'
+                                                                    }`}>
+                                                                        {m.result || (isGain ? 'Gain' : isLoss ? 'Loss' : 'Draw')}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+
+                                                            <div className="flex items-center gap-3 mt-1 text-xs text-gray-400 flex-wrap">
+                                                                {m.startTrophies !== undefined && m.endTrophies !== undefined && (
+                                                                    <span className="font-mono text-gray-300">
+                                                                        🏆 {m.startTrophies} → {m.endTrophies} ({isGain ? `+${m.trophyChange}` : m.trophyChange})
+                                                                    </span>
+                                                                )}
+                                                                {!isExcluded && m.trophyRange && (
+                                                                    <span className="text-indigo-400 font-mono text-[11px]">
+                                                                        Tier: {m.trophyRange}
+                                                                    </span>
+                                                                )}
+                                                                <span className="text-gray-500 font-mono flex items-center gap-1">
+                                                                    <Clock size={11} /> {formatBattleTime(m.battleTime)}
+                                                                </span>
+                                                            </div>
+
+                                                            {m.breakdown && m.breakdown.length > 0 && !isExcluded && (
+                                                                <div className="text-[11px] text-gray-400 font-mono bg-gray-900/90 px-2 py-1 rounded border border-gray-800/80 mt-1.5">
+                                                                    <span className="text-yellow-400 font-sans font-bold">🧮 Calculation: </span>
+                                                                    {m.breakdown.map(b => `${b.trophies}🏆 @ ${b.multiplier}x (${b.range}) = ${b.points}pts`).join(' + ')}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+
+                                                    <div className="text-right sm:self-center shrink-0">
+                                                        {isExcluded ? (
+                                                            <span className="text-base font-black font-mono text-gray-500">0 pts</span>
+                                                        ) : (
+                                                            <>
+                                                                <span className={`text-base font-black font-mono ${pts > 0 ? 'text-emerald-400' : pts < 0 ? 'text-rose-400' : 'text-gray-400'}`}>
+                                                                    {pts > 0 ? `+${pts}` : pts}
+                                                                </span>
+                                                                <span className="text-xs text-gray-500 ml-1">pts</span>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Modal Footer */}
+                            <div className="mt-4 pt-3 border-t border-gray-800 flex justify-end">
+                                <button
+                                    onClick={() => setHistoryPlayer(null)}
+                                    className="px-5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-bold rounded-xl transition"
+                                >
+                                    Close
                                 </button>
                             </div>
                         </div>
-
-                        {/* Matches Content / List */}
-                        <div className="flex-1 overflow-y-auto space-y-2 pr-1 -mr-1">
-                            {loadingMatches ? (
-                                <div className="py-16 text-center text-gray-400">
-                                    <RefreshCw size={24} className="animate-spin mx-auto text-indigo-400 mb-2" />
-                                    <p className="text-sm">Loading match history from tournament battle logs...</p>
-                                </div>
-                            ) : historyError ? (
-                                <div className="p-4 bg-red-900/30 border border-red-800 rounded-xl text-red-200 text-sm text-center">
-                                    {historyError}
-                                </div>
-                            ) : playerMatches.length === 0 ? (
-                                <div className="py-12 text-center text-gray-400 bg-gray-950/40 rounded-xl border border-dashed border-gray-800">
-                                    <Clock size={32} className="mx-auto mb-2 opacity-30 text-gray-400" />
-                                    <p className="font-bold text-sm text-gray-300">No scored matches found</p>
-                                    <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
-                                        No tournament games have been logged yet for tag <span className="font-mono text-yellow-400">{historyPlayer.playerTag || historyPlayer.id}</span>. Click "Sync Score" to fetch recent battles.
-                                    </p>
-                                </div>
-                            ) : (
-                                <div className="space-y-2">
-                                    {playerMatches.map((m, idx) => {
-                                        const isWin = (m.result || '').toLowerCase().includes('victory') || (m.result || '').includes('#1');
-                                        const isSecondOrThird = (m.result || '').includes('#2') || (m.result || '').includes('#3');
-                                        const isDraw = (m.result || '').toLowerCase().includes('draw');
-
-                                        return (
-                                            <div 
-                                                key={m.id || idx} 
-                                                className="p-3.5 bg-gray-950/70 border border-gray-800 hover:border-gray-700 rounded-xl flex items-center justify-between gap-3 transition-colors"
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <div className="text-xs font-mono font-bold text-gray-500 w-6 text-center">
-                                                        #{idx + 1}
-                                                    </div>
-                                                    <div>
-                                                        <div className="flex items-center gap-2">
-                                                            <span className="font-bold text-white text-sm capitalize">
-                                                                {(m.mode || 'Battle').replace(/([A-Z])/g, ' $1').trim()}
-                                                            </span>
-                                                            <span className={`text-[11px] px-2 py-0.5 rounded font-black tracking-wide ${
-                                                                isWin 
-                                                                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
-                                                                    : isSecondOrThird
-                                                                    ? 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30'
-                                                                    : isDraw
-                                                                    ? 'bg-gray-700/50 text-gray-300 border border-gray-600/40'
-                                                                    : 'bg-red-500/10 text-red-400 border border-red-500/20'
-                                                            }`}>
-                                                                {m.result || 'Completed'}
-                                                            </span>
-                                                        </div>
-                                                        <p className="text-xs text-gray-400 font-mono mt-1 flex items-center gap-2">
-                                                            <Clock size={11} className="text-gray-500" />
-                                                            <span>{formatBattleTime(m.battleTime)}</span>
-                                                        </p>
-                                                    </div>
-                                                </div>
-
-                                                <div className="text-right">
-                                                    <span className="text-base font-black font-mono text-emerald-400">
-                                                        +{m.score}
-                                                    </span>
-                                                    <span className="text-xs text-gray-500 ml-1">pts</span>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Modal Footer */}
-                        <div className="mt-4 pt-3 border-t border-gray-800 flex justify-end">
-                            <button
-                                onClick={() => setHistoryPlayer(null)}
-                                className="px-5 py-2 bg-gray-800 hover:bg-gray-700 text-gray-200 text-xs font-bold rounded-xl transition"
-                            >
-                                Close
-                            </button>
-                        </div>
                     </div>
-                </div>
-            )}
-            {/* ========================================================================= */}
+                );
+            })()}
             {showPasswordModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
                     <div className="bg-gray-900 border border-gray-800 rounded-2xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative">

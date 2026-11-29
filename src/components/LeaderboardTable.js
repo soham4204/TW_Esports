@@ -78,6 +78,9 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         brawlStarsName: team.brawlStarsName || null,
         playerName: team.discordUsername || team.teamName || team.brawlStarsName || formattedTag,
         totalScore: 0,
+        totalTrophiesGained: 0,
+        totalTrophiesLost: 0,
+        eligibleBattlesCount: 0,
         matchesPlayed: 0,
         registeredAt: team.registeredAt || null
       });
@@ -124,6 +127,9 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         teamName: entry.teamName || existing.teamName,
         brawlStarsName: entry.brawlStarsName || existing.brawlStarsName,
         totalScore: isNaN(score) ? 0 : score,
+        totalTrophiesGained: Number(entry.totalTrophiesGained) || 0,
+        totalTrophiesLost: Number(entry.totalTrophiesLost) || 0,
+        eligibleBattlesCount: Number(entry.eligibleBattlesCount) || (isNaN(matches) ? 0 : matches),
         matchesPlayed: isNaN(matches) ? 0 : matches,
         lastSyncedAt: entry.lastSyncedAt || existing.lastSyncedAt || null
       });
@@ -258,8 +264,10 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
               <tr>
                 <th className="py-3 px-4 text-center w-16">Rank</th>
                 <th className="py-3 px-4">Player</th>
-                <th className="py-3 px-4 text-center">Matches Tracked</th>
-                <th className="py-3 px-4 text-right">Cumulative Points</th>
+                <th className="py-3 px-4 text-center text-emerald-400">Trophies +</th>
+                <th className="py-3 px-4 text-center text-rose-400">Trophies -</th>
+                <th className="py-3 px-4 text-center">Eligible Battles</th>
+                <th className="py-3 px-4 text-right">Total Points</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60 text-sm">
@@ -304,8 +312,14 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
                         {row.playerTag}
                       </div>
                     </td>
+                    <td className="py-4 px-4 text-center font-mono font-bold text-emerald-400">
+                      +{row.totalTrophiesGained || 0}
+                    </td>
+                    <td className="py-4 px-4 text-center font-mono font-bold text-rose-400">
+                      -{row.totalTrophiesLost || 0}
+                    </td>
                     <td className="py-4 px-4 text-center font-mono text-slate-300">
-                      {row.matchesPlayed || 0}
+                      {row.eligibleBattlesCount || row.matchesPlayed || 0}
                     </td>
                     <td className="py-4 px-4 text-right">
                       <span className="text-lg font-black font-mono text-yellow-500">

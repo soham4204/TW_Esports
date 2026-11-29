@@ -160,6 +160,9 @@ const TournamentOverview = () => {
                 brawlStarsName: team.brawlStarsName || null,
                 playerName: team.discordUsername || team.teamName || team.brawlStarsName || formattedTag,
                 totalScore: 0,
+                totalTrophiesGained: 0,
+                totalTrophiesLost: 0,
+                eligibleBattlesCount: 0,
                 matchesPlayed: 0,
                 registeredAt: team.registeredAt || null
             });
@@ -181,6 +184,9 @@ const TournamentOverview = () => {
                 brawlStarsName: null,
                 playerName: '#' + cleanTag,
                 totalScore: 0,
+                totalTrophiesGained: 0,
+                totalTrophiesLost: 0,
+                eligibleBattlesCount: 0,
                 matchesPlayed: 0,
                 registeredAt: null
             };
@@ -207,6 +213,9 @@ const TournamentOverview = () => {
                 teamName: entry.teamName || existing.teamName,
                 brawlStarsName: entry.brawlStarsName || existing.brawlStarsName,
                 totalScore: isNaN(score) ? 0 : score,
+                totalTrophiesGained: Number(entry.totalTrophiesGained) || 0,
+                totalTrophiesLost: Number(entry.totalTrophiesLost) || 0,
+                eligibleBattlesCount: Number(entry.eligibleBattlesCount) || (isNaN(matches) ? 0 : matches),
                 matchesPlayed: isNaN(matches) ? 0 : matches,
                 lastSyncedAt: entry.lastSyncedAt || existing.lastSyncedAt || null
             });
@@ -244,12 +253,23 @@ const TournamentOverview = () => {
     // Fetch User's Scored Matches in this Tournament
     useEffect(() => {
         if (!brawlStarsTag || !id) return;
+        const cTag = (brawlStarsTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+        if (!cTag) return;
 
         const unsubscribeMatches = db.collection('tournaments').doc(id).collection('battle_logs')
-            .where('playerTag', '==', brawlStarsTag)
+            .where('cleanTag', '==', cTag)
             .onSnapshot(snap => {
                 const list = [];
                 snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                // Sort reverse chronological: newest battles first
+                list.sort((a, b) => {
+                    const timeA = a.battleTime || '';
+                    const timeB = b.battleTime || '';
+                    if (timeB !== timeA) return timeB.localeCompare(timeA);
+                    const recA = a.recordedAt?.seconds || 0;
+                    const recB = b.recordedAt?.seconds || 0;
+                    return recB - recA;
+                });
                 setMyMatches(list);
             }, err => console.error(err));
 
@@ -364,6 +384,21 @@ const TournamentOverview = () => {
             setTimeout(() => setSyncMsg(''), 6000);
         }
     };
+
+    // Auto-poll matches every 60s while viewing active tournament if registered
+    useEffect(() => {
+        if (!isAlreadyRegistered || !brawlStarsTag || !tournament) return;
+        const start = parseDate(tournament.startsAt);
+        const end = parseDate(tournament.endsAt);
+        const now = Date.now();
+        const isLive = (!start || now >= start.getTime()) && (!end || now <= end.getTime());
+        if (!isLive) return;
+
+        const pollTimer = setInterval(() => {
+            handleSync();
+        }, 60000);
+        return () => clearInterval(pollTimer);
+    }, [isAlreadyRegistered, brawlStarsTag, tournament]);
 
     if (loading) {
         return (
@@ -754,8 +789,10 @@ const TournamentOverview = () => {
                                     <tr>
                                         <th className="py-3.5 px-4 text-center w-16">Rank</th>
                                         <th className="py-3.5 px-4">Player</th>
-                                        <th className="py-3.5 px-4 text-center">Matches Tracked</th>
-                                        <th className="py-3.5 px-4 text-right">Cumulative Points</th>
+                                        <th className="py-3.5 px-4 text-center text-emerald-400">Trophies +</th>
+                                        <th className="py-3.5 px-4 text-center text-rose-400">Trophies -</th>
+                                        <th className="py-3.5 px-4 text-center">Eligible Battles</th>
+                                        <th className="py-3.5 px-4 text-right">Total Points</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-800/60 text-sm">
@@ -800,12 +837,22 @@ const TournamentOverview = () => {
                                                     </div>
                                                 </td>
 
-                                                {/* Matches Tracked */}
-                                                <td className="py-4 px-4 text-center font-mono text-slate-300">
-                                                    {row.matchesPlayed || 0}
+                                                {/* Total Trophies Gained */}
+                                                <td className="py-4 px-4 text-center font-mono font-bold text-emerald-400">
+                                                    +{row.totalTrophiesGained || 0}
                                                 </td>
 
-                                                {/* Cumulative Points */}
+                                                {/* Total Trophies Lost */}
+                                                <td className="py-4 px-4 text-center font-mono font-bold text-rose-400">
+                                                    -{row.totalTrophiesLost || 0}
+                                                </td>
+
+                                                {/* Number of Eligible Battles */}
+                                                <td className="py-4 px-4 text-center font-mono text-slate-300">
+                                                    {row.eligibleBattlesCount || row.matchesPlayed || 0}
+                                                </td>
+
+                                                {/* Total Tournament Points */}
                                                 <td className="py-4 px-4 text-right">
                                                     <span className="text-lg font-black font-mono text-yellow-400">
                                                         {(row.totalScore || 0).toLocaleString()}
@@ -845,31 +892,77 @@ const TournamentOverview = () => {
 
                         {myMatches.length === 0 ? (
                             <div className="p-8 text-center text-slate-500 text-sm">
-                                No matches logged yet. Play games in Brawl Stars, then click "Sync My Score"!
+                                No matches logged yet. Play games in Brawl Stars, then click "Sync Now"!
                             </div>
                         ) : (
                             <div className="divide-y divide-slate-800/60 max-h-96 overflow-y-auto">
-                                {myMatches.map((m, idx) => (
-                                    <div key={idx} className="p-4 flex items-center justify-between hover:bg-slate-800/30 transition text-sm">
-                                        <div>
-                                            <div className="flex items-center gap-2">
-                                                <span className="font-bold text-white capitalize">{m.mode || 'Battle'}</span>
-                                                <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-medium">
-                                                    {m.result}
-                                                </span>
+                                {myMatches.map((m, idx) => {
+                                    const isExcluded = m.isExcluded || (m.gameMode || m.mode || '').toLowerCase().includes('duel');
+                                    const pts = m.pointsAwarded !== undefined ? m.pointsAwarded : (m.score || 0);
+                                    const isGain = (m.trophyChange || 0) > 0;
+                                    const isLoss = (m.trophyChange || 0) < 0;
+
+                                    return (
+                                        <div key={m.id || idx} className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-800/30 transition text-sm ${isExcluded ? 'bg-red-950/10 opacity-75' : ''}`}>
+                                            <div>
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <span className="font-bold text-white text-base">
+                                                        {m.brawlerName || 'Brawler'}
+                                                    </span>
+                                                    {m.brawlerId && (
+                                                        <span className="text-[10px] text-slate-500 font-mono">
+                                                            ID: {m.brawlerId}
+                                                        </span>
+                                                    )}
+                                                    {m.startTrophies !== undefined && m.endTrophies !== undefined && (
+                                                        <span className="text-xs px-2 py-0.5 rounded bg-slate-800 font-mono text-slate-300">
+                                                            🏆 {m.startTrophies} → {m.endTrophies} ({isGain ? `+${m.trophyChange}` : m.trophyChange})
+                                                        </span>
+                                                    )}
+                                                    <span className="text-xs px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 capitalize">
+                                                        {m.gameMode || m.mode || 'Battle'}
+                                                    </span>
+                                                    {isExcluded ? (
+                                                        <span className="text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30 font-bold">
+                                                            ❌ Excluded: {m.exclusionReason || 'Duels mode'} (0 pts)
+                                                        </span>
+                                                    ) : (
+                                                        <span className={`text-xs px-2 py-0.5 rounded font-medium ${
+                                                            isGain ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' :
+                                                            isLoss ? 'bg-rose-500/10 text-rose-400 border border-rose-500/20' :
+                                                            'bg-slate-800 text-slate-400'
+                                                        }`}>
+                                                            {m.result || (isGain ? 'Gain' : isLoss ? 'Drop' : 'Draw')}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-400 flex-wrap">
+                                                    <span className="font-mono">Match Time: {m.battleTime}</span>
+                                                    {m.trophyRange && !isExcluded && (
+                                                        <span className="text-slate-500">Bracket: {m.trophyRange}</span>
+                                                    )}
+                                                    {m.breakdown && m.breakdown.length > 0 && !isExcluded && (
+                                                        <span className="text-blue-400 font-mono text-[11px]">
+                                                            {m.breakdown.map(b => `${b.trophies}🏆 × ${b.multiplier}x = ${b.points}pts`).join(' + ')}
+                                                        </span>
+                                                    )}
+                                                </div>
                                             </div>
-                                            <p className="text-xs text-slate-400 mt-1 font-mono">
-                                                Match Time: {m.battleTime}
-                                            </p>
+                                            <div className="text-right sm:self-center shrink-0">
+                                                {isExcluded ? (
+                                                    <span className="text-base font-black font-mono text-slate-500">0 pts</span>
+                                                ) : (
+                                                    <>
+                                                        <span className={`text-lg font-black font-mono ${pts > 0 ? 'text-emerald-400' : pts < 0 ? 'text-rose-400' : 'text-slate-400'}`}>
+                                                            {pts > 0 ? `+${pts}` : pts}
+                                                        </span>
+                                                        <span className="text-xs text-slate-500 ml-1">pts</span>
+                                                    </>
+                                                )}
+                                            </div>
                                         </div>
-                                        <div className="text-right">
-                                            <span className="text-base font-black font-mono text-emerald-400">
-                                                +{m.score}
-                                            </span>
-                                            <span className="text-xs text-slate-500 ml-1">pts</span>
-                                        </div>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         )}
                     </div>
@@ -879,50 +972,84 @@ const TournamentOverview = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Scoring Breakdown Card */}
                     <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
-                        <h3 className="text-lg font-black mb-4 flex items-center gap-2 text-yellow-400">
-                            <Flame size={20} /> Scoring System Breakdown
-                        </h3>
+                        <div className="flex items-center justify-between mb-4">
+                            <h3 className="text-lg font-black flex items-center gap-2 text-yellow-400">
+                                <Flame size={20} /> Brawl Stars Trophy Scoring System
+                            </h3>
+                            <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 font-bold border border-blue-500/30">
+                                Brawler Trophies
+                            </span>
+                        </div>
 
-                        {isRanked ? (
-                            <div className="space-y-4">
-                                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
-                                    <h4 className="font-bold text-purple-400 text-sm mb-2">Ranked 3v3 Sets</h4>
-                                    <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
-                                        <li className="flex justify-between"><span>Match Victory</span><strong className="text-emerald-400">+100 PTS</strong></li>
-                                        <li className="flex justify-between"><span>Star Player (MVP) Bonus</span><strong className="text-yellow-400">+40 PTS</strong></li>
-                                        <li className="flex justify-between"><span>Fast Set Win (&lt;90s)</span><strong className="text-blue-400">+20 PTS</strong></li>
-                                        <li className="flex justify-between"><span>Draw</span><strong className="text-slate-400">+35 PTS</strong></li>
-                                        <li className="flex justify-between"><span>Completed Match (Defeat)</span><strong className="text-slate-500">+10 PTS</strong></li>
-                                    </ul>
-                                </div>
-                                <p className="text-xs text-slate-400 leading-relaxed">
-                                    Only competitive Ranked Mode games qualify for this tournament. Trophy ladder matches are automatically filtered out.
-                                </p>
+                        <p className="text-xs text-slate-400 mb-4 leading-relaxed">
+                            Points are awarded based on trophies gained or lost by the specific brawler used in each match. Matches crossing bracket boundaries are calculated separately per range.
+                        </p>
+
+                        <div className="grid grid-cols-2 gap-2 text-xs font-mono mb-4">
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-400">Below 800</span>
+                                <strong className="text-slate-500">0 pts / trophy</strong>
                             </div>
-                        ) : (
-                            <div className="space-y-4">
-                                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
-                                    <h4 className="font-bold text-yellow-400 text-sm mb-2">3v3 Modes (Brawl Ball, Gem Grab, etc.)</h4>
-                                    <ul className="space-y-2 text-xs sm:text-sm text-slate-300">
-                                        <li className="flex justify-between"><span>Match Victory</span><strong className="text-emerald-400">+100 PTS</strong></li>
-                                        <li className="flex justify-between"><span>Star Player MVP</span><strong className="text-yellow-400">+40 PTS</strong></li>
-                                        <li className="flex justify-between"><span>Speedrun Win (&lt;90s)</span><strong className="text-blue-400">+20 PTS</strong></li>
-                                        <li className="flex justify-between"><span>Draw</span><strong className="text-slate-400">+35 PTS</strong></li>
-                                        <li className="flex justify-between"><span>Defeat</span><strong className="text-slate-500">+10 PTS</strong></li>
-                                    </ul>
-                                </div>
-                                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800">
-                                    <h4 className="font-bold text-yellow-400 text-sm mb-2">Showdown Modes (Solo, Duo)</h4>
-                                    <ul className="space-y-1.5 text-xs text-slate-300">
-                                        <li className="flex justify-between"><span>1st Place</span><strong className="text-emerald-400">+150 PTS</strong></li>
-                                        <li className="flex justify-between"><span>2nd Place</span><strong className="text-emerald-400">+110 PTS</strong></li>
-                                        <li className="flex justify-between"><span>3rd Place</span><strong className="text-emerald-400">+80 PTS</strong></li>
-                                        <li className="flex justify-between"><span>4th Place</span><strong className="text-slate-300">+55 PTS</strong></li>
-                                        <li className="flex justify-between"><span>5th Place</span><strong className="text-slate-400">+35 PTS</strong></li>
-                                    </ul>
-                                </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">800–999</span>
+                                <strong className="text-yellow-400">1 pt / trophy</strong>
                             </div>
-                        )}
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">1000–1199</span>
+                                <strong className="text-yellow-400">1.5 pts / trophy</strong>
+                            </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">1200–1399</span>
+                                <strong className="text-yellow-400">2 pts / trophy</strong>
+                            </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">1400–1599</span>
+                                <strong className="text-yellow-400">3.5 pts / trophy</strong>
+                            </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">1600–1799</span>
+                                <strong className="text-yellow-400">5 pts / trophy</strong>
+                            </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">1800–1999</span>
+                                <strong className="text-yellow-400">8 pts / trophy</strong>
+                            </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">2000–2199</span>
+                                <strong className="text-yellow-400">14 pts / trophy</strong>
+                            </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">2200–2399</span>
+                                <strong className="text-yellow-400">20 pts / trophy</strong>
+                            </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">2400–2599</span>
+                                <strong className="text-yellow-400">28 pts / trophy</strong>
+                            </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-slate-300">2600–2799</span>
+                                <strong className="text-yellow-400">36 pts / trophy</strong>
+                            </div>
+                            <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                                <span className="text-amber-400 font-bold">2800 and above</span>
+                                <strong className="text-amber-400 font-bold">48 pts / trophy</strong>
+                            </div>
+                        </div>
+
+                        <div className="space-y-2 text-xs text-slate-400 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
+                            <p className="flex items-start gap-1.5">
+                                <span className="text-rose-400 font-bold">🔻 Trophy Loss:</span>
+                                <span>Fixed penalty of <strong>-1 tournament point</strong> per trophy lost regardless of bracket.</span>
+                            </p>
+                            <p className="flex items-start gap-1.5">
+                                <span className="text-blue-400 font-bold">⚖️ Split Ranges:</span>
+                                <span>If a match crosses brackets (e.g. 990 to 1010), points are calculated proportionally for each segment (10×1 + 10×1.5 = 25 pts).</span>
+                            </p>
+                            <p className="flex items-start gap-1.5">
+                                <span className="text-red-400 font-bold">🚫 Mode Restrictions:</span>
+                                <span><strong>Duels mode does NOT count.</strong> Solo/Duo Showdown, Brawl Ball, Gem Grab, Knockout, Heist, Hot Zone, Bounty qualify. Non-trophy & friendly matches are excluded.</span>
+                            </p>
+                        </div>
                     </div>
 
                     {/* Prize Pool Distribution Card */}
