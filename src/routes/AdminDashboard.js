@@ -31,9 +31,11 @@ import {
     EyeOff, 
     LogOut,
     ShieldCheck,
-    KeyRound
+    KeyRound,
+    Newspaper
 } from 'lucide-react';
 import BackButton from '../components/BackButton';
+import AdminArticlesSection from '../components/AdminArticlesSection';
 import axios from 'axios';
 
 const AdminDashboard = () => {
@@ -85,6 +87,9 @@ const AdminDashboard = () => {
     const [leaderboards, setLeaderboards] = useState({});
     const [isEditing, setIsEditing] = useState(false);
     const [editingId, setEditingId] = useState(null);
+
+    // Admin Tab Switcher: 'tournaments' | 'articles'
+    const [activeAdminTab, setActiveAdminTab] = useState('tournaments');
 
     // Syncing State
     const [syncingPlayer, setSyncingPlayer] = useState(null);
@@ -1002,8 +1007,38 @@ const AdminDashboard = () => {
                     </div>
                 </div>
 
-                {/* Primary Action Buttons */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+                {/* Top Section Switcher: Tournaments vs News & Articles */}
+                <div className="flex items-center gap-3 p-1.5 bg-gray-950/80 rounded-2xl border border-gray-800 mb-8 max-w-md shadow-lg">
+                    <button
+                        onClick={() => { setActiveAdminTab('tournaments'); }}
+                        className={`flex-1 py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all ${
+                            activeAdminTab === 'tournaments'
+                                ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/30'
+                                : 'text-gray-400 hover:text-white hover:bg-gray-900'
+                        }`}
+                    >
+                        <Trophy size={18} />
+                        <span>Tournaments</span>
+                    </button>
+                    <button
+                        onClick={() => { setActiveAdminTab('articles'); setShowForm(false); setShowTournamentList(false); }}
+                        className={`flex-1 py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition-all ${
+                            activeAdminTab === 'articles'
+                                ? 'bg-gradient-to-r from-yellow-500 to-amber-500 text-black shadow-lg shadow-yellow-500/30'
+                                : 'text-gray-400 hover:text-white hover:bg-gray-900'
+                        }`}
+                    >
+                        <Newspaper size={18} />
+                        <span>News & Articles</span>
+                    </button>
+                </div>
+
+                {activeAdminTab === 'articles' ? (
+                    <AdminArticlesSection />
+                ) : (
+                    <>
+                        {/* Primary Action Buttons */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
                     <button 
                         onClick={toggleForm}
                         className="flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 transition-all p-4 rounded-xl text-lg font-bold shadow-lg shadow-blue-500/20"
@@ -1737,6 +1772,8 @@ const AdminDashboard = () => {
                             )}
                         </div>
                     </div>
+                )}
+                    </>
                 )}
             </div>
 

@@ -10,5 +10,11 @@
       "destination": "https://srv.adstxtmanager.com/19390/r7esports.in",
       "permanent": false
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    }
   ]
 }

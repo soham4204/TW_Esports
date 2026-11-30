@@ -9,7 +9,8 @@ import {
   FileText, 
   AlertTriangle,
   LogOut,
-  User
+  User,
+  Newspaper
 } from 'lucide-react';
 import logo from '../assets/Logo.png';
 import LoginModal from './LoginModal';
@@ -40,6 +41,7 @@ const Navbar = () => {
 
     return unsubscribe;
   }, []);
+
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20);
@@ -78,6 +80,12 @@ const Navbar = () => {
               <Trophy size={18} className="text-yellow-400" />
               <span className="font-bold text-yellow-400">Leaderboard</span>
             </NavLink>
+
+            <NavLink to="/news" active={isActivePage('/news') || location.pathname.startsWith('/news')}>
+              <Newspaper size={18} className="text-yellow-400" />
+              <span className="font-bold">News & Articles</span>
+            </NavLink>
+
             <NavLink to="/my-tournaments" active={isActivePage('/my-tournaments')}>
               <Trophy size={18} />
               <span className="hidden md:inline">My Tournaments</span>

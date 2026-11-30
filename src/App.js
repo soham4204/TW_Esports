@@ -6,6 +6,8 @@ import AdminDashboardComponent from './routes/AdminDashboard';
 import MyTournamentComponent from './routes/MyTournaments';
 import TournamentOverview from './routes/TournamentOverview';
 import LeaderboardPage from './routes/LeaderboardPage';
+import NewsPage from './routes/NewsPage';
+import ArticlePage from './routes/ArticlePage';
 import AboutUs from './routes/AboutUs';
 import PrivacyPolicy from './routes/PrivacyPolicy';
 import Terms from './routes/Terms';
@@ -21,13 +23,15 @@ function App() {
           {/* Main User Flow */}
           <Route path="/" element={<LandingPageComponent />} />
           <Route path="/home" element={<HomeComponent />} />
+          <Route path="/news" element={<NewsPage />} />
+          <Route path="/news/:slug" element={<ArticlePage />} />
           <Route path="/my-tournaments" element={<MyTournamentComponent />} />
           <Route path="/contactus" element={<ContactUsComponent />} />
           <Route path="/tournament/:id" element={<TournamentOverview />} />
           <Route path="/leaderboard" element={<LeaderboardPage />} />
           <Route path="/auth/discord/callback" element={<DiscordCallback />} />
 
-          {/* Secret Admin Route - Use a unique string here */}
+          {/* Secret Admin Route */}
           <Route path="/admin" element={<AdminDashboardComponent />} />
           <Route path="/about-us" element={<AboutUs />} />
           <Route path="/privacy-policy" element={<PrivacyPolicy />} />
