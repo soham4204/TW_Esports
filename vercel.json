@@ -1,4 +1,7 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "CI=false react-scripts build && node scripts/prerender.js",
+  "outputDirectory": "build",
   "build": {
     "env": {
       "CI": "false"
