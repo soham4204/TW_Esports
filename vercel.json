@@ -22,8 +22,8 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/((?!api/|static/|sitemap\\.xml|_spa\\.html|favicon\\.ico|manifest\\.json|robots\\.txt|site\\.webmanifest|logo.*\\.png|android-chrome.*\\.png|apple-touch-icon\\.png).*)",
-      "destination": "/_spa.html"
+      "source": "/((?!api/|static/|sitemap\\.xml|_spa(?:\\.html)?|favicon\\.ico|manifest\\.json|robots\\.txt|site\\.webmanifest|logo.*\\.png|android-chrome.*\\.png|apple-touch-icon\\.png).*)",
+      "destination": "/_spa"
     }
   ]
 }
