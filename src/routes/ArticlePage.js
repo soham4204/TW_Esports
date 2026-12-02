@@ -35,11 +35,29 @@ export default function ArticlePage() {
       return;
     }
 
-    // Query article by slug
+    // Query article by slug via API with Firestore fallback
     const fetchArticle = async () => {
       try {
         setLoading(true);
         setError('');
+
+        const adminToken = sessionStorage.getItem('r7_admin_token');
+        const headers = adminToken ? { Authorization: `Bearer ${adminToken}` } : {};
+        const apiRes = await fetch(`/api/articles/manage?action=get_by_slug&slug=${encodeURIComponent(slug)}`, { headers });
+
+        if (apiRes.ok) {
+          const data = await apiRes.json();
+          setArticle(data);
+          setRelatedArticles(Array.isArray(data.related) ? data.related : []);
+          setLoading(false);
+          return;
+        }
+
+        if (apiRes.status === 404) {
+          setError('Article not found');
+          setLoading(false);
+          return;
+        }
 
         const snap = await db.collection('articles')
           .where('slug', '==', slug)
@@ -54,21 +72,15 @@ export default function ArticlePage() {
         const docData = snap.docs[0].data();
         const articleId = snap.docs[0].id;
 
-        // Check published status
-        if (docData.status !== 'published') {
-          // Check if admin is currently signed in via sessionStorage token
-          const adminToken = sessionStorage.getItem('r7_admin_token');
-          if (!adminToken) {
-            setError('Article not found');
-            setLoading(false);
-            return;
-          }
+        if (docData.status !== 'published' && !adminToken) {
+          setError('Article not found');
+          setLoading(false);
+          return;
         }
 
         const art = { id: articleId, ...docData };
         setArticle(art);
 
-        // Fetch Related Articles (same game or category, published, excluding current)
         try {
           const relatedSnap = await db.collection('articles')
             .where('status', '==', 'published')
@@ -90,7 +102,7 @@ export default function ArticlePage() {
         setLoading(false);
       } catch (err) {
         console.error('Failed to load article:', err);
-        setError('Failed to load article.');
+        setError('Article not found');
         setLoading(false);
       }
     };

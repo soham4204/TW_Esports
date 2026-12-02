@@ -39,34 +39,47 @@ export default function NewsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  // Fetch only PUBLISHED articles in real-time
+  // Fetch only PUBLISHED articles cleanly via API with Firestore fallback
   useEffect(() => {
-    // Dynamic document title
+    let cancelled = false;
     document.title = 'News & Articles | R7 Esports - Brawl Stars & Tournaments';
 
-    const unsubscribe = db.collection('articles')
-      .where('status', '==', 'published')
-      .onSnapshot((snapshot) => {
-        const list = [];
-        snapshot.forEach(doc => {
-          list.push({ id: doc.id, ...doc.data() });
-        });
+    const loadArticles = async () => {
+      try {
+        const res = await fetch('/api/articles/manage?action=list_published');
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && Array.isArray(data.articles)) {
+            setArticles(data.articles);
+            setLoading(false);
+            return;
+          }
+        }
+      } catch (apiErr) {
+        console.warn('API articles fallback check:', apiErr);
+      }
 
-        // Sort reverse chronological: newest published articles first
+      try {
+        const snapshot = await db.collection('articles')
+          .where('status', '==', 'published')
+          .get();
+        const list = [];
+        snapshot.forEach(doc => list.push({ id: doc.id, ...doc.data() }));
         list.sort((a, b) => {
           const tA = a.publishedAt?.toMillis ? a.publishedAt.toMillis() : (new Date(a.publishedAt || a.createdAt || 0).getTime());
           const tB = b.publishedAt?.toMillis ? b.publishedAt.toMillis() : (new Date(b.publishedAt || b.createdAt || 0).getTime());
           return tB - tA;
         });
+        if (!cancelled) setArticles(list);
+      } catch (err) {
+        if (!cancelled) setArticles([]);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
 
-        setArticles(list);
-        setLoading(false);
-      }, (err) => {
-        console.error('Failed to load published articles:', err);
-        setLoading(false);
-      });
-
-    return () => unsubscribe();
+    loadArticles();
+    return () => { cancelled = true; };
   }, []);
 
   // Filtered articles

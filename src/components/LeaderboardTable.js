@@ -12,9 +12,20 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState('');
 
-  // Real-time listener for ALL registered teams
+  // Real-time listeners for registered teams and score entries
   useEffect(() => {
-    if (!tournamentId) return;
+    if (!tournamentId) {
+      setLoading(false);
+      return;
+    }
+
+    // Reset previous tournament state cleanly when switching tournaments
+    setLoading(true);
+    setRawTeams([]);
+    setRawScores([]);
+    setTeamsMap({});
+    setLeaderboard([]);
+    setSyncMsg('');
 
     const unsubscribeTeams = db
       .collection('tournaments')
@@ -36,7 +47,6 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         setRawTeams(list);
       }, (err) => console.error('Teams map error:', err));
 
-    // Real-time listener for leaderboard score documents
     const unsubscribeLeaderboard = db
       .collection('tournaments')
       .doc(tournamentId)
@@ -57,7 +67,7 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
     };
   }, [tournamentId]);
 
-  // Merge registered teams with leaderboard scores: ensures EVERY registered player appears!
+  // Merge registered teams with leaderboard scores: guarantees EVERY registered player appears
   useEffect(() => {
     const playerMap = new Map();
 
@@ -102,15 +112,18 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         brawlStarsName: null,
         playerName: '#' + cleanTag,
         totalScore: 0,
+        totalTrophiesGained: 0,
+        totalTrophiesLost: 0,
+        eligibleBattlesCount: 0,
         matchesPlayed: 0,
         registeredAt: null
       };
 
-      const score = typeof entry.totalScore === 'number' 
-        ? entry.totalScore 
+      const score = typeof entry.totalScore === 'number'
+        ? entry.totalScore
         : parseInt(entry.totalScore || 0, 10);
-      const matches = typeof entry.matchesPlayed === 'number' 
-        ? entry.matchesPlayed 
+      const matches = typeof entry.matchesPlayed === 'number'
+        ? entry.matchesPlayed
         : parseInt(entry.matchesPlayed || 0, 10);
 
       const discordName = (entry.discordUsername && !entry.discordUsername.startsWith('#'))
@@ -135,7 +148,7 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
       });
     });
 
-    // 3. Sort by totalScore desc, then matchesPlayed desc, then tag asc
+    // 3. Sort by totalScore desc, then matchesPlayed desc, then cleanTag asc
     const sorted = Array.from(playerMap.values()).sort((a, b) => {
       if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
       if (b.matchesPlayed !== a.matchesPlayed) return b.matchesPlayed - a.matchesPlayed;
@@ -145,24 +158,20 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
     setLeaderboard(sorted);
   }, [rawTeams, rawScores]);
 
-  // Helper: Display Discord username on top in bold white, no duplicate player tag
+  // Display helper: Discord username on top in bold white, Supercell Player Tag on line 2
   const getPlayerDisplayName = (row) => {
     if (!row) return 'Player';
-    // 1. Direct discordUsername on row
     if (row.discordUsername && !row.discordUsername.startsWith('#')) {
       return row.discordUsername;
     }
-    // 2. Lookup in teams map by clean player tag
     const cleanTag = (row.playerTag || row.id || row.cleanTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
     const team = teamsMap[cleanTag];
     if (team?.discordUsername && !team.discordUsername.startsWith('#')) {
       return team.discordUsername;
     }
-    // 3. Fallback to Discord ID
     if (row.discordId) return row.discordId;
     if (team?.discordId) return team.discordId;
 
-    // 4. Current logged-in user profile if it's the current player
     const isMe = currentPlayerTag && cleanTag === currentPlayerTag.toUpperCase().replace(/[^0-9A-Z]/g, '');
     if (isMe) {
       try {
@@ -174,7 +183,6 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
       } catch (e) {}
     }
 
-    // 5. Team name / in-game name (if not a tag)
     if (row.teamName && !row.teamName.startsWith('#')) return row.teamName;
     if (team?.teamName && !team.teamName.startsWith('#')) return team.teamName;
     if (row.brawlStarsName && !row.brawlStarsName.startsWith('#')) return row.brawlStarsName;
@@ -182,7 +190,6 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
       return row.playerName;
     }
 
-    // 6. Only fallback to playerTag if no other info exists
     return row.playerTag || 'Player';
   };
 
@@ -210,130 +217,185 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
   };
 
   const isRanked = tournamentCategory === 'ranked';
+  const showPodium = leaderboard.length >= 3 && leaderboard.some((r) => (r.totalScore || 0) > 0);
+  const top1 = leaderboard[0];
+  const top2 = leaderboard[1];
+  const top3 = leaderboard[2];
 
   return (
-    <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl text-white mt-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-6 bg-slate-950/70 border-b border-slate-800 gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-black tracking-tight flex items-center gap-2">
-              <Trophy className="text-yellow-500" size={26} /> Live Tournament Leaderboard
-            </h2>
-            <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 ${
-              isRanked ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-            }`}>
-              {isRanked ? <Swords size={12} /> : <Trophy size={12} />}
-              {isRanked ? 'Ranked Mode' : 'Trophy Ladder'}
-            </span>
+    <div className="space-y-6 mt-6 text-white">
+      {/* Top 3 Champion Podium Highlight */}
+      {!loading && showPodium && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end max-w-4xl mx-auto pt-4">
+          {/* 2nd Place */}
+          <div className="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-5 text-center order-2 md:order-1 shadow-lg">
+            <div className="w-11 h-11 rounded-full bg-slate-300 text-slate-950 font-black text-base flex items-center justify-center mx-auto mb-2 shadow-md">
+              2
+            </div>
+            <p className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">2nd Place</p>
+            <p className="text-base font-black text-white truncate mt-1">{getPlayerDisplayName(top2)}</p>
+            <p className="text-xs font-mono text-slate-400">{top2?.playerTag}</p>
+            <div className="mt-3 bg-slate-950 py-2 px-3 rounded-xl border border-slate-800">
+              <span className="text-xl font-black font-mono text-slate-200">{(top2?.totalScore || 0).toLocaleString()}</span>
+              <span className="text-xs text-slate-400 ml-1">pts</span>
+            </div>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Showing all registered players. Cumulative points from tournament matches.
-          </p>
+
+          {/* 1st Place Champion */}
+          <div className="bg-gradient-to-b from-yellow-500/20 via-slate-900 to-slate-900 border-2 border-yellow-500/60 rounded-2xl p-6 text-center order-1 md:order-2 shadow-2xl shadow-yellow-500/10 md:-translate-y-3">
+            <div className="w-14 h-14 rounded-full bg-yellow-400 text-black font-black text-2xl flex items-center justify-center mx-auto mb-2 shadow-xl shadow-yellow-500/40 border-2 border-yellow-300">
+              1
+            </div>
+            <p className="text-[11px] uppercase font-black text-yellow-400 tracking-widest">1st Champion</p>
+            <p className="text-lg font-black text-white truncate mt-1">{getPlayerDisplayName(top1)}</p>
+            <p className="text-xs font-mono text-yellow-400/80">{top1?.playerTag}</p>
+            <div className="mt-3 bg-slate-950 py-2.5 px-3 rounded-xl border border-yellow-500/30">
+              <span className="text-2xl font-black font-mono text-yellow-400">{(top1?.totalScore || 0).toLocaleString()}</span>
+              <span className="text-xs text-yellow-500 ml-1 font-bold">pts</span>
+            </div>
+          </div>
+
+          {/* 3rd Place */}
+          <div className="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-5 text-center order-3 shadow-lg">
+            <div className="w-11 h-11 rounded-full bg-amber-700 text-white font-black text-base flex items-center justify-center mx-auto mb-2 shadow-md">
+              3
+            </div>
+            <p className="text-[11px] uppercase font-bold text-amber-500 tracking-wider">3rd Place</p>
+            <p className="text-base font-black text-white truncate mt-1">{getPlayerDisplayName(top3)}</p>
+            <p className="text-xs font-mono text-slate-400">{top3?.playerTag}</p>
+            <div className="mt-3 bg-slate-950 py-2 px-3 rounded-xl border border-slate-800">
+              <span className="text-xl font-black font-mono text-amber-500">{(top3?.totalScore || 0).toLocaleString()}</span>
+              <span className="text-xs text-slate-400 ml-1">pts</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Full Leaderboard Table Card */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-6 bg-slate-950/70 border-b border-slate-800 gap-4">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2">
+                <Trophy className="text-yellow-500" size={24} /> Live Tournament Leaderboard
+              </h2>
+              <span className="text-xs bg-slate-800 text-slate-300 px-2.5 py-0.5 rounded-full font-bold">
+                {leaderboard.length} Players
+              </span>
+              <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 ${
+                isRanked ? 'bg-purple-500/20 text-purple-400 border border-purple-500/30' : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
+              }`}>
+                {isRanked ? <Swords size={12} /> : <Trophy size={12} />}
+                {isRanked ? 'Ranked Mode' : 'Trophy Ladder'}
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-1">
+              Showing all registered players. Cumulative points from tournament matches.
+            </p>
+          </div>
+
+          {currentPlayerTag && (
+            <button
+              onClick={handleSync}
+              disabled={syncing}
+              className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white font-black text-sm rounded-xl transition shadow-lg shadow-blue-600/20"
+            >
+              <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
+              {syncing ? 'Syncing Battles...' : 'Sync My Score'}
+            </button>
+          )}
         </div>
 
-        {currentPlayerTag && (
-          <button
-            onClick={handleSync}
-            disabled={syncing}
-            className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white font-black text-sm rounded-xl transition shadow-lg shadow-blue-600/20"
-          >
-            <RefreshCw size={16} className={syncing ? 'animate-spin' : ''} />
-            {syncing ? 'Syncing Battles...' : 'Sync My Score'}
-          </button>
+        {syncMsg && (
+          <div className="bg-blue-500/10 border-b border-blue-500/20 text-blue-300 text-xs px-6 py-2 text-center font-medium">
+            {syncMsg}
+          </div>
+        )}
+
+        {loading ? (
+          <div className="p-12 text-center text-slate-500">Loading live standings...</div>
+        ) : leaderboard.length === 0 ? (
+          <div className="p-12 text-center text-slate-500">
+            No players registered yet. Be the first to join!
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead className="text-xs uppercase bg-slate-950/40 text-slate-400 font-bold border-b border-slate-800">
+                <tr>
+                  <th className="py-3 px-4 text-center w-16">Rank</th>
+                  <th className="py-3 px-4">Player</th>
+                  <th className="py-3 px-4 text-center text-emerald-400">Trophies +</th>
+                  <th className="py-3 px-4 text-center text-rose-400">Trophies -</th>
+                  <th className="py-3 px-4 text-center">Eligible Battles</th>
+                  <th className="py-3 px-4 text-right">Total Points</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60 text-sm">
+                {leaderboard.map((row, index) => {
+                  const rank = index + 1;
+                  const isMe = currentPlayerTag && row.playerTag?.toUpperCase() === currentPlayerTag.toUpperCase();
+
+                  return (
+                    <tr
+                      key={row.cleanTag || row.id || row.playerTag}
+                      className={`hover:bg-slate-800/40 transition ${
+                        isMe ? 'bg-blue-600/10 border-l-4 border-blue-500' : ''
+                      }`}
+                    >
+                      <td className="py-4 px-4 text-center font-black">
+                        {rank === 1 ? (
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-500 text-black text-xs font-black shadow-md shadow-yellow-500/30">
+                            1
+                          </span>
+                        ) : rank === 2 ? (
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-300 text-black text-xs font-black">
+                            2
+                          </span>
+                        ) : rank === 3 ? (
+                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700 text-white text-xs font-black">
+                            3
+                          </span>
+                        ) : (
+                          <span className="text-slate-500">#{rank}</span>
+                        )}
+                      </td>
+                      <td className="py-4 px-4">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-white">{getPlayerDisplayName(row)}</span>
+                          {isMe && (
+                            <span className="text-[10px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded font-mono font-bold">
+                              YOU
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-xs font-mono text-slate-400 mt-0.5">
+                          {row.playerTag}
+                        </div>
+                      </td>
+                      <td className="py-4 px-4 text-center font-mono font-bold text-emerald-400">
+                        +{row.totalTrophiesGained || 0}
+                      </td>
+                      <td className="py-4 px-4 text-center font-mono font-bold text-rose-400">
+                        -{row.totalTrophiesLost || 0}
+                      </td>
+                      <td className="py-4 px-4 text-center font-mono text-slate-300">
+                        {row.eligibleBattlesCount || row.matchesPlayed || 0}
+                      </td>
+                      <td className="py-4 px-4 text-right">
+                        <span className="text-lg font-black font-mono text-yellow-500">
+                          {(row.totalScore || 0).toLocaleString()}
+                        </span>
+                        <span className="text-xs text-slate-500 ml-1">pts</span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
-
-      {syncMsg && (
-        <div className="bg-blue-500/10 border-b border-blue-500/20 text-blue-300 text-xs px-6 py-2 text-center font-medium">
-          {syncMsg}
-        </div>
-      )}
-
-      {/* Table */}
-      {loading ? (
-        <div className="p-12 text-center text-slate-500">Loading live standings...</div>
-      ) : leaderboard.length === 0 ? (
-        <div className="p-12 text-center text-slate-500">
-          No players registered yet.
-        </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left">
-            <thead className="text-xs uppercase bg-slate-950/40 text-slate-400 font-bold border-b border-slate-800">
-              <tr>
-                <th className="py-3 px-4 text-center w-16">Rank</th>
-                <th className="py-3 px-4">Player</th>
-                <th className="py-3 px-4 text-center text-emerald-400">Trophies +</th>
-                <th className="py-3 px-4 text-center text-rose-400">Trophies -</th>
-                <th className="py-3 px-4 text-center">Eligible Battles</th>
-                <th className="py-3 px-4 text-right">Total Points</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/60 text-sm">
-              {leaderboard.map((row, index) => {
-                const rank = index + 1;
-                const isMe = currentPlayerTag && row.playerTag?.toUpperCase() === currentPlayerTag.toUpperCase();
-
-                return (
-                  <tr
-                    key={row.id || row.playerTag}
-                    className={`hover:bg-slate-800/40 transition ${
-                      isMe ? 'bg-blue-600/10 border-l-4 border-blue-500' : ''
-                    }`}
-                  >
-                    <td className="py-4 px-4 text-center font-black">
-                      {rank === 1 ? (
-                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-500 text-black text-xs font-black shadow-md shadow-yellow-500/30">
-                          1
-                        </span>
-                      ) : rank === 2 ? (
-                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-300 text-black text-xs font-black">
-                          2
-                        </span>
-                      ) : rank === 3 ? (
-                        <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700 text-white text-xs font-black">
-                          3
-                        </span>
-                      ) : (
-                        <span className="text-slate-500">#{rank}</span>
-                      )}
-                    </td>
-                    <td className="py-4 px-4">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-white">{getPlayerDisplayName(row)}</span>
-                        {isMe && (
-                          <span className="text-[10px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded font-mono font-bold">
-                            YOU
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs font-mono text-slate-400 mt-0.5">
-                        {row.playerTag}
-                      </div>
-                    </td>
-                    <td className="py-4 px-4 text-center font-mono font-bold text-emerald-400">
-                      +{row.totalTrophiesGained || 0}
-                    </td>
-                    <td className="py-4 px-4 text-center font-mono font-bold text-rose-400">
-                      -{row.totalTrophiesLost || 0}
-                    </td>
-                    <td className="py-4 px-4 text-center font-mono text-slate-300">
-                      {row.eligibleBattlesCount || row.matchesPlayed || 0}
-                    </td>
-                    <td className="py-4 px-4 text-right">
-                      <span className="text-lg font-black font-mono text-yellow-500">
-                        {(row.totalScore || 0).toLocaleString()}
-                      </span>
-                      <span className="text-xs text-slate-500 ml-1">pts</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 }

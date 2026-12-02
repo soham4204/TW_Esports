@@ -94,6 +94,41 @@ module.exports = async (req, res) => {
     const action = req.body?.action || req.query?.action || 'list';
 
     // 1. PUBLIC ACTIONS (no admin required)
+    const serializeArticle = (doc) => {
+      const data = doc.data() || {};
+      const toIso = (val) => {
+        if (!val) return null;
+        if (typeof val.toDate === 'function') return val.toDate().toISOString();
+        if (val._seconds) return new Date(val._seconds * 1000).toISOString();
+        if (val.seconds) return new Date(val.seconds * 1000).toISOString();
+        return val;
+      };
+      return {
+        id: doc.id,
+        ...data,
+        publishedAt: toIso(data.publishedAt),
+        updatedAt: toIso(data.updatedAt),
+        createdAt: toIso(data.createdAt)
+      };
+    };
+
+    // - List all published articles (Public view & homepage fallback)
+    if (action === 'list_published') {
+      const snap = await db.collection('articles')
+        .where('status', '==', 'published')
+        .get();
+
+      const articles = [];
+      snap.forEach(doc => articles.push(serializeArticle(doc)));
+      articles.sort((a, b) => {
+        const tA = new Date(a.publishedAt || a.createdAt || 0).getTime();
+        const tB = new Date(b.publishedAt || b.createdAt || 0).getTime();
+        return tB - tA;
+      });
+
+      return res.status(200).json({ success: true, articles });
+    }
+
     // - Check slug availability
     if (action === 'check_slug') {
       const slugToCheck = slugify(req.query?.slug || req.body?.slug);
@@ -114,25 +149,42 @@ module.exports = async (req, res) => {
       return res.status(200).json({ slug: slugToCheck, available: isAvailable });
     }
 
-    // - Get single published article by slug (Public view)
+    // - Get single published article by slug (Public view, or draft if authorized admin)
     if (action === 'get_by_slug') {
       const slug = slugify(req.query?.slug || req.body?.slug);
       if (!slug) return res.status(400).json({ error: 'Missing slug' });
 
-      const snap = await db.collection('articles')
-        .where('slug', '==', slug)
-        .where('status', '==', 'published')
-        .limit(1)
-        .get();
+      const adminView = isAuthorized(req);
+      let q = db.collection('articles').where('slug', '==', slug);
+      if (!adminView) {
+        q = q.where('status', '==', 'published');
+      }
+      const snap = await q.limit(1).get();
 
       if (snap.empty) {
         return res.status(404).json({ error: 'Article not found' });
       }
 
-      const doc = snap.docs[0];
+      const article = serializeArticle(snap.docs[0]);
+
+      // Fetch up to 3 related published articles
+      let related = [];
+      try {
+        const relSnap = await db.collection('articles')
+          .where('status', '==', 'published')
+          .where('category', '==', article.category || 'Esports News')
+          .limit(5)
+          .get();
+        relSnap.forEach(d => {
+          if (d.id !== article.id && d.data().slug !== slug) {
+            related.push(serializeArticle(d));
+          }
+        });
+      } catch (e) {}
+
       return res.status(200).json({
-        id: doc.id,
-        ...doc.data()
+        ...article,
+        related: related.slice(0, 3)
       });
     }
 
