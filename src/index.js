@@ -4,11 +4,18 @@ import './index.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
-root.render(
+const rootElement = document.getElementById('root');
+const appTree = (
   <React.StrictMode>
     <App />
   </React.StrictMode>
 );
+
+if (rootElement.hasChildNodes()) {
+  ReactDOM.hydrateRoot(rootElement, appTree);
+} else {
+  const root = ReactDOM.createRoot(rootElement);
+  root.render(appTree);
+}
 
 reportWebVitals();

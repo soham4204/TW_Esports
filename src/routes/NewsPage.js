@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { db } from '../firebase-config';
+import { getInitialData } from '../utils/prerenderData';
 import { 
   Newspaper, 
   Clock, 
@@ -32,8 +33,11 @@ const GAMES = [
 const PAGE_SIZE = 9;
 
 export default function NewsPage() {
-  const [articles, setArticles] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const initialData = getInitialData('/news');
+  const hasPreloaded = Boolean(initialData && Array.isArray(initialData.articles));
+
+  const [articles, setArticles] = useState(hasPreloaded ? initialData.articles : []);
+  const [loading, setLoading] = useState(!hasPreloaded);
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedGame, setSelectedGame] = useState('All Games');
   const [searchQuery, setSearchQuery] = useState('');
@@ -114,7 +118,7 @@ export default function NewsPage() {
     if (!val) return 'Recent';
     try {
       const d = val.toDate ? val.toDate() : new Date(val);
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
     } catch {
       return 'Recent';
     }

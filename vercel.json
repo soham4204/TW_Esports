@@ -4,6 +4,8 @@
       "CI": "false"
     }
   },
+  "cleanUrls": true,
+  "trailingSlash": false,
   "redirects": [
     {
       "source": "/ads.txt",
@@ -15,6 +17,10 @@
     {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
+    },
+    {
+      "source": "/((?!api/|static/|sitemap\\.xml|_spa\\.html|favicon\\.ico|manifest\\.json|robots\\.txt|site\\.webmanifest|logo.*\\.png|android-chrome.*\\.png|apple-touch-icon\\.png).*)",
+      "destination": "/_spa.html"
     }
   ]
 }

@@ -24,40 +24,46 @@ function ScrollToTop() {
   return null;
 }
 
-function App() {
+export function AppRoutes() {
   return (
     <div className="App min-h-screen flex flex-col bg-slate-950 font-poppins">
-      <BrowserRouter>
-        <ScrollToTop />
-        <div className="flex-1 flex flex-col">
-          <Routes>
-            {/* Main User Flow */}
-            <Route path="/" element={<HomeComponent />} />
-            <Route path="/home" element={<HomeComponent />} />
-            <Route path="/tournaments" element={<HomeComponent />} />
-            <Route path="/news" element={<NewsPage />} />
-            <Route path="/news/:slug" element={<ArticlePage />} />
-            <Route path="/my-account" element={<MyAccount />} />
-            <Route path="/my-tournaments" element={<MyTournamentComponent />} />
-            <Route path="/contactus" element={<ContactUsComponent />} />
-            <Route path="/tournament/:id" element={<TournamentOverview />} />
-            <Route path="/leaderboard" element={<LeaderboardPage />} />
-            <Route path="/auth/discord/callback" element={<DiscordCallback />} />
+      <ScrollToTop />
+      <div className="flex-1 flex flex-col">
+        <Routes>
+          {/* Main User Flow */}
+          <Route path="/" element={<HomeComponent />} />
+          <Route path="/home" element={<HomeComponent />} />
+          <Route path="/tournaments" element={<HomeComponent />} />
+          <Route path="/news" element={<NewsPage />} />
+          <Route path="/news/:slug" element={<ArticlePage />} />
+          <Route path="/my-account" element={<MyAccount />} />
+          <Route path="/my-tournaments" element={<MyTournamentComponent />} />
+          <Route path="/contactus" element={<ContactUsComponent />} />
+          <Route path="/tournament/:id" element={<TournamentOverview />} />
+          <Route path="/leaderboard" element={<LeaderboardPage />} />
+          <Route path="/auth/discord/callback" element={<DiscordCallback />} />
 
-            {/* Secret Admin Route */}
-            <Route path="/admin" element={<AdminDashboardComponent />} />
-            <Route path="/about-us" element={<AboutUs />} />
-            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
-            <Route path="/terms" element={<Terms />} />
-            <Route path="/disclaimer" element={<Disclaimer />} />
+          {/* Secret Admin Route */}
+          <Route path="/admin" element={<AdminDashboardComponent />} />
+          <Route path="/about-us" element={<AboutUs />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/disclaimer" element={<Disclaimer />} />
 
-            {/* Catch-all Redirect to Home */}
-            <Route path="*" element={<HomeComponent />} />
-          </Routes>
-        </div>
-        <Footer />
-      </BrowserRouter>
+          {/* Catch-all Redirect to Home */}
+          <Route path="*" element={<HomeComponent />} />
+        </Routes>
+      </div>
+      <Footer />
     </div>
+  );
+}
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
   );
 }
 

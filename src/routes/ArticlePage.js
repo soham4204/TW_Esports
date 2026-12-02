@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { db } from '../firebase-config';
 import ArticleRenderer from '../components/ArticleRenderer';
+import { getInitialData } from '../utils/prerenderData';
 import { 
   ArrowLeft, 
   Clock, 
@@ -19,9 +20,12 @@ export default function ArticlePage() {
   const { slug } = useParams();
   const navigate = useNavigate();
 
-  const [article, setArticle] = useState(null);
-  const [relatedArticles, setRelatedArticles] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const initialData = getInitialData(slug ? `/news/${slug}` : null);
+  const hasPreloaded = Boolean(initialData && initialData.article && initialData.article.slug === slug);
+
+  const [article, setArticle] = useState(hasPreloaded ? initialData.article : null);
+  const [relatedArticles, setRelatedArticles] = useState(hasPreloaded && Array.isArray(initialData.related) ? initialData.related : []);
+  const [loading, setLoading] = useState(!hasPreloaded);
   const [error, setError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [copiedDiscord, setCopiedDiscord] = useState(false);
@@ -38,7 +42,9 @@ export default function ArticlePage() {
     // Query article by slug via API with Firestore fallback
     const fetchArticle = async () => {
       try {
-        setLoading(true);
+        if (!hasPreloaded) {
+          setLoading(true);
+        }
         setError('');
 
         const adminToken = sessionStorage.getItem('r7_admin_token');
@@ -108,7 +114,7 @@ export default function ArticlePage() {
     };
 
     fetchArticle();
-  }, [slug]);
+  }, [slug, hasPreloaded]);
 
   // Dynamic SEO Metadata Injection
   useEffect(() => {
@@ -205,7 +211,7 @@ export default function ArticlePage() {
     if (!val) return 'Recent';
     try {
       const d = val.toDate ? val.toDate() : new Date(val);
-      return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
     } catch {
       return 'Recent';
     }

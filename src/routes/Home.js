@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import TournamentCard from '../components/TournamentCard';
 import { db } from '../firebase-config';
-import LoadingScreen from '../components/LoadingScreen';
+import { getInitialData } from '../utils/prerenderData';
 import AdComponent from '../components/AdComponent';
 import {
   Newspaper,
@@ -32,8 +32,11 @@ function getTournamentPhase(t) {
 }
 
 const HomeComponent = () => {
-  const [articles, setArticles] = useState([]);
-  const [articlesLoading, setArticlesLoading] = useState(true);
+  const initialData = getInitialData();
+  const hasPreloadedArticles = Boolean(initialData && Array.isArray(initialData.articles));
+
+  const [articles, setArticles] = useState(hasPreloadedArticles ? initialData.articles : []);
+  const [articlesLoading, setArticlesLoading] = useState(!hasPreloadedArticles);
   const [tournaments, setTournaments] = useState([]);
   const [tournamentsLoading, setTournamentsLoading] = useState(true);
   const [tournamentFilter, setTournamentFilter] = useState('all');
@@ -94,10 +97,6 @@ const HomeComponent = () => {
     };
   }, []);
 
-  if (tournamentsLoading) {
-    return <LoadingScreen />;
-  }
-
   const featuredHomeArticles = articles.slice(0, 4);
 
   const filteredTournaments = tournaments.filter((t) => {
@@ -117,7 +116,8 @@ const HomeComponent = () => {
     return d.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
-      year: 'numeric'
+      year: 'numeric',
+      timeZone: 'UTC'
     });
   };
 
@@ -279,7 +279,25 @@ const HomeComponent = () => {
             </div>
           </div>
 
-          {filteredTournaments.length > 0 ? (
+          {tournamentsLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {[0, 1, 2].map((idx) => (
+                <div
+                  key={idx}
+                  className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden animate-pulse"
+                >
+                  <div className="h-44 bg-slate-800" />
+                  <div className="p-4 space-y-3">
+                    <div className="h-4 bg-slate-800 rounded w-2/3" />
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="h-12 bg-slate-800/80 rounded-xl" />
+                      <div className="h-12 bg-slate-800/80 rounded-xl" />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : filteredTournaments.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredTournaments.map((tournament) => (
                 <TournamentCard key={tournament.id} tournament={tournament} />
