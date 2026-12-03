@@ -24,6 +24,7 @@ const db = admin.firestore();
 
 // Admin auth helpers matching api/admin/auth.js
 const ADMIN_SECRET_KEY = process.env.ADMIN_SECRET_KEY || 'r7esports';
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'r7esports@gmail.com').toLowerCase();
 const SESSION_SALT = process.env.ADMIN_SESSION_SALT || 'r7-esports-admin-salt-2026';
 
 function generateSessionToken() {
@@ -43,21 +44,53 @@ function verifySessionToken(token) {
   return token === currentToken || token === prevToken;
 }
 
-function isAuthorized(req) {
+async function verifyFirebaseAdminToken(idToken) {
+  if (!idToken || typeof idToken !== 'string' || idToken.split('.').length !== 3) {
+    return false;
+  }
+  try {
+    const decoded = await admin.auth().verifyIdToken(idToken);
+    if (decoded && decoded.email && decoded.email.toLowerCase() === ADMIN_EMAIL) {
+      return true;
+    }
+  } catch (err) {
+    // Ignore invalid or expired Firebase ID token
+  }
+  return false;
+}
+
+async function isAuthorized(req) {
+  const candidates = [];
+
   // Check Authorization Bearer header
   const authHeader = req.headers.authorization || '';
   if (authHeader.startsWith('Bearer ')) {
-    const token = authHeader.slice(7).trim();
-    if (verifySessionToken(token)) return true;
+    const bearerToken = authHeader.slice(7).trim();
+    if (verifySessionToken(bearerToken)) return true;
+    candidates.push(bearerToken);
+  }
+
+  // Check explicit Firebase token header
+  const firebaseHeader = req.headers['x-firebase-token'];
+  if (firebaseHeader) {
+    candidates.push(String(firebaseHeader).trim());
   }
 
   // Check body or query token / secretKey
   const bodyToken = req.body?.token || req.query?.token;
   if (verifySessionToken(bodyToken)) return true;
+  if (bodyToken) candidates.push(String(bodyToken).trim());
 
   const secretKey = req.body?.secretKey || req.query?.secretKey || req.headers['x-admin-key'];
   if (secretKey && String(secretKey).trim() === String(ADMIN_SECRET_KEY).trim()) {
     return true;
+  }
+
+  // Validate Firebase ID token if admin signed in via email/password on /admin
+  for (const candidate of candidates) {
+    if (await verifyFirebaseAdminToken(candidate)) {
+      return true;
+    }
   }
 
   return false;
@@ -84,7 +117,7 @@ module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Admin-Key');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-Admin-Key,X-Firebase-Token');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -154,7 +187,7 @@ module.exports = async (req, res) => {
       const slug = slugify(req.query?.slug || req.body?.slug);
       if (!slug) return res.status(400).json({ error: 'Missing slug' });
 
-      const adminView = isAuthorized(req);
+      const adminView = await isAuthorized(req);
       let q = db.collection('articles').where('slug', '==', slug);
       if (!adminView) {
         q = q.where('status', '==', 'published');
@@ -189,7 +222,7 @@ module.exports = async (req, res) => {
     }
 
     // 2. ADMIN-PROTECTED ACTIONS
-    if (!isAuthorized(req)) {
+    if (!(await isAuthorized(req))) {
       return res.status(401).json({ error: 'Unauthorized. Admin credentials required.' });
     }
 
@@ -198,13 +231,13 @@ module.exports = async (req, res) => {
       const snap = await db.collection('articles').get();
       const articles = [];
       snap.forEach(doc => {
-        articles.push({ id: doc.id, ...doc.data() });
+        articles.push(serializeArticle(doc));
       });
 
-      // Sort in memory by createdAt descending
+      // Sort in memory by updatedAt/createdAt descending
       articles.sort((a, b) => {
-        const timeA = a.updatedAt?.toMillis ? a.updatedAt.toMillis() : (new Date(a.updatedAt || a.createdAt || 0).getTime());
-        const timeB = b.updatedAt?.toMillis ? b.updatedAt.toMillis() : (new Date(b.updatedAt || b.createdAt || 0).getTime());
+        const timeA = new Date(a.updatedAt || a.createdAt || 0).getTime();
+        const timeB = new Date(b.updatedAt || b.createdAt || 0).getTime();
         return timeB - timeA;
       });
 

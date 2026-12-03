@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { db } from '../firebase-config';
+import React, { useState, useEffect, useCallback } from 'react';
+import { db, auth } from '../firebase-config';
 import { 
   Plus, 
   Edit, 
@@ -90,15 +90,51 @@ export default function AdminArticlesSection() {
       .replace(/^-+|-+$/g, '');
   };
 
-  // Real-time listener for articles from Firestore
+  // Build reliable admin credentials (supports both passcode session token and Firebase Admin email login)
+  const getAdminCredentials = useCallback(async () => {
+    const sessionToken = sessionStorage.getItem('r7_admin_token') || '';
+    let idToken = '';
+    if (auth.currentUser) {
+      try {
+        idToken = await auth.currentUser.getIdToken();
+      } catch (e) {}
+    }
+    const primaryToken = sessionToken || idToken;
+    const headers = {};
+    if (primaryToken) headers.Authorization = `Bearer ${primaryToken}`;
+    if (idToken) headers['X-Firebase-Token'] = idToken;
+    return { token: primaryToken, headers };
+  }, []);
+
+  // Fetch all articles cleanly via Admin API (works even before Firestore rules publish)
+  const fetchAdminArticles = useCallback(async () => {
+    try {
+      const creds = await getAdminCredentials();
+      if (!creds.token) return;
+      const res = await axios.get('/api/articles/manage', {
+        params: { action: 'list', token: creds.token },
+        headers: creds.headers
+      });
+      if (res.data?.success && Array.isArray(res.data.articles)) {
+        setArticles(res.data.articles);
+      }
+    } catch (err) {
+      console.warn('Admin articles API list fallback:', err?.response?.data?.error || err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [getAdminCredentials]);
+
+  // Real-time listener for articles from Firestore + API sync
   useEffect(() => {
+    fetchAdminArticles();
+
     const unsubscribe = db.collection('articles')
       .onSnapshot((snapshot) => {
         const list = [];
         snapshot.forEach(doc => {
           list.push({ id: doc.id, ...doc.data() });
         });
-        // Sort reverse chronological
         list.sort((a, b) => {
           const tA = a.updatedAt?.toMillis ? a.updatedAt.toMillis() : (new Date(a.updatedAt || a.createdAt || 0).getTime());
           const tB = b.updatedAt?.toMillis ? b.updatedAt.toMillis() : (new Date(b.updatedAt || b.createdAt || 0).getTime());
@@ -106,13 +142,13 @@ export default function AdminArticlesSection() {
         });
         setArticles(list);
         setLoading(false);
-      }, (err) => {
-        console.error('Error listening to articles:', err);
+      }, () => {
+        // Fallback already handled via fetchAdminArticles()
         setLoading(false);
       });
 
     return () => unsubscribe();
-  }, []);
+  }, [fetchAdminArticles]);
 
   // Update slug automatically when title changes (unless admin manually typed a slug)
   const handleTitleChange = (val) => {
@@ -277,12 +313,12 @@ export default function AdminArticlesSection() {
     }
 
     setIsSubmitting(true);
-    const sessionToken = sessionStorage.getItem('r7_admin_token') || '';
 
     try {
+      const creds = await getAdminCredentials();
       const payload = {
         action: 'save',
-        token: sessionToken,
+        token: creds.token,
         id: isEditing ? editingId : undefined,
         title: title.trim(),
         slug: slug.trim(),
@@ -299,7 +335,7 @@ export default function AdminArticlesSection() {
       };
 
       const res = await axios.post('/api/articles/manage', payload, {
-        headers: { Authorization: `Bearer ${sessionToken}` }
+        headers: creds.headers
       });
 
       if (res.data?.success) {
@@ -309,6 +345,7 @@ export default function AdminArticlesSection() {
         });
         resetForm();
         setShowEditor(false);
+        fetchAdminArticles();
         setTimeout(() => setMessage({ text: '', type: '' }), 5000);
       }
     } catch (err) {
@@ -321,19 +358,20 @@ export default function AdminArticlesSection() {
 
   // Toggle publish / unpublish
   const handleToggleStatus = async (art, nextStatus) => {
-    const sessionToken = sessionStorage.getItem('r7_admin_token') || '';
     try {
+      const creds = await getAdminCredentials();
       const res = await axios.post('/api/articles/manage', {
         action: 'toggle_status',
-        token: sessionToken,
+        token: creds.token,
         id: art.id,
         status: nextStatus
       }, {
-        headers: { Authorization: `Bearer ${sessionToken}` }
+        headers: creds.headers
       });
 
       if (res.data?.success) {
         setMessage({ text: `Article "${art.title}" is now ${nextStatus}!`, type: 'success' });
+        fetchAdminArticles();
         setTimeout(() => setMessage({ text: '', type: '' }), 4000);
       }
     } catch (err) {
@@ -346,16 +384,17 @@ export default function AdminArticlesSection() {
     const confirm = window.confirm(`Are you sure you want to delete the article: "${art.title}"?\nThis action cannot be undone.`);
     if (!confirm) return;
 
-    const sessionToken = sessionStorage.getItem('r7_admin_token') || '';
     try {
+      const creds = await getAdminCredentials();
       await axios.post('/api/articles/manage', {
         action: 'delete',
-        token: sessionToken,
+        token: creds.token,
         id: art.id
       }, {
-        headers: { Authorization: `Bearer ${sessionToken}` }
+        headers: creds.headers
       });
       setMessage({ text: 'Article deleted successfully.', type: 'success' });
+      fetchAdminArticles();
       setTimeout(() => setMessage({ text: '', type: '' }), 4000);
     } catch (err) {
       alert('Failed to delete: ' + (err.response?.data?.error || err.message));

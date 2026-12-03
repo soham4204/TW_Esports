@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
-import { db } from '../firebase-config';
+import { db, auth } from '../firebase-config';
 import ArticleRenderer from '../components/ArticleRenderer';
 import { getInitialData } from '../utils/prerenderData';
 import { 
@@ -47,7 +47,12 @@ export default function ArticlePage() {
         }
         setError('');
 
-        const adminToken = sessionStorage.getItem('r7_admin_token');
+        let adminToken = sessionStorage.getItem('r7_admin_token') || '';
+        if (!adminToken && auth.currentUser) {
+          try {
+            adminToken = await auth.currentUser.getIdToken();
+          } catch (e) {}
+        }
         const headers = adminToken ? { Authorization: `Bearer ${adminToken}` } : {};
         const apiRes = await fetch(`/api/articles/manage?action=get_by_slug&slug=${encodeURIComponent(slug)}`, { headers });
 
