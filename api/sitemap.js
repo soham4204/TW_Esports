@@ -11,7 +11,7 @@ if (!admin.apps.length) {
     }
   } else {
     try {
-      const serviceAccount = require('../../functions/serviceAccountKey.json');
+      const serviceAccount = require('../functions/serviceAccountKey.json');
       adminConfig = { credential: admin.credential.cert(serviceAccount) };
     } catch (e) {}
   }
@@ -20,89 +20,102 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
+function escapeXml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function toIsoDay(val, fallback) {
+  if (!val) return fallback;
+  try {
+    const dateObj = typeof val.toDate === 'function'
+      ? val.toDate()
+      : val._seconds
+        ? new Date(val._seconds * 1000)
+        : val.seconds
+          ? new Date(val.seconds * 1000)
+          : new Date(val);
+    if (!isNaN(dateObj.getTime())) {
+      return dateObj.toISOString().split('T')[0];
+    }
+  } catch (e) {}
+  return fallback;
+}
+
 module.exports = async (req, res) => {
-  res.setHeader('Content-Type', 'application/xml');
-  res.setHeader('Cache-Control', 's-maxage=3600, stale-while-revalidate');
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=600');
 
   const BASE_URL = 'https://r7esports.in';
   const today = new Date().toISOString().split('T')[0];
+
+  const staticPublicUrls = [
+    { loc: `${BASE_URL}/`, lastmod: today, changefreq: 'daily', priority: '1.0' },
+    { loc: `${BASE_URL}/news`, lastmod: today, changefreq: 'daily', priority: '0.9' },
+    { loc: `${BASE_URL}/leaderboard`, lastmod: today, changefreq: 'hourly', priority: '0.9' },
+    { loc: `${BASE_URL}/about-us`, lastmod: today, changefreq: 'monthly', priority: '0.6' },
+    { loc: `${BASE_URL}/contactus`, lastmod: today, changefreq: 'monthly', priority: '0.6' },
+    { loc: `${BASE_URL}/privacy-policy`, lastmod: today, changefreq: 'monthly', priority: '0.4' },
+    { loc: `${BASE_URL}/terms`, lastmod: today, changefreq: 'monthly', priority: '0.4' },
+    { loc: `${BASE_URL}/disclaimer`, lastmod: today, changefreq: 'monthly', priority: '0.4' }
+  ];
+
+  const seenLocs = new Set(staticPublicUrls.map((u) => u.loc));
+  const allUrls = [...staticPublicUrls];
 
   try {
     const snap = await db.collection('articles')
       .where('status', '==', 'published')
       .get();
 
-    let articleUrls = '';
-    snap.forEach(doc => {
-      const d = doc.data();
-      const slug = d.slug;
-      if (!slug) return;
+    const articleEntries = [];
+    snap.forEach((doc) => {
+      const d = doc.data() || {};
+      const rawSlug = String(d.slug || '').trim();
+      if (!rawSlug) return;
 
-      let lastmod = today;
-      if (d.updatedAt) {
-        const dateObj = d.updatedAt.toDate ? d.updatedAt.toDate() : new Date(d.updatedAt);
-        if (!isNaN(dateObj.getTime())) {
-          lastmod = dateObj.toISOString().split('T')[0];
-        }
-      } else if (d.publishedAt) {
-        const dateObj = d.publishedAt.toDate ? d.publishedAt.toDate() : new Date(d.publishedAt);
-        if (!isNaN(dateObj.getTime())) {
-          lastmod = dateObj.toISOString().split('T')[0];
-        }
-      }
+      const cleanSlug = encodeURIComponent(rawSlug).replace(/%2F/g, '');
+      const loc = `${BASE_URL}/news/${cleanSlug}`;
+      if (seenLocs.has(loc)) return;
+      seenLocs.add(loc);
 
-      articleUrls += `
-  <url>
-    <loc>${BASE_URL}/news/${slug}</loc>
-    <lastmod>${lastmod}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-  </url>`;
+      const lastmod = toIsoDay(d.updatedAt || d.publishedAt || d.createdAt, today);
+      articleEntries.push({
+        loc,
+        lastmod,
+        changefreq: 'weekly',
+        priority: '0.8'
+      });
     });
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+    // Sort newest published articles first
+    articleEntries.sort((a, b) => b.lastmod.localeCompare(a.lastmod));
+    allUrls.push(...articleEntries);
+  } catch (err) {
+    console.error('Sitemap Firestore query warning:', err);
+    // Keep serving valid XML for public static routes even on transient Firestore error
+  }
+
+  const urlNodes = allUrls
+    .map(
+      (entry) => `  <url>
+    <loc>${escapeXml(entry.loc)}</loc>
+    <lastmod>${escapeXml(entry.lastmod)}</lastmod>
+    <changefreq>${escapeXml(entry.changefreq)}</changefreq>
+    <priority>${escapeXml(entry.priority)}</priority>
+  </url>`
+    )
+    .join('\n');
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${BASE_URL}/</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>${BASE_URL}/home</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>${BASE_URL}/news</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>${BASE_URL}/leaderboard</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>hourly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>${BASE_URL}/about-us</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>
-  <url>
-    <loc>${BASE_URL}/contactus</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.5</priority>
-  </url>${articleUrls}
+${urlNodes}
 </urlset>`;
 
-    return res.status(200).send(xml);
-  } catch (err) {
-    console.error('Sitemap generation error:', err);
-    return res.status(500).send('Error generating sitemap');
-  }
+  return res.status(200).send(xml);
 };

@@ -1,3 +1,10 @@
 # https://www.robotstxt.org/robotstxt.html
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /admin
+Disallow: /my-account
+Disallow: /my-tournaments
+Disallow: /auth/
+Disallow: /api/
+
+Sitemap: https://r7esports.in/sitemap.xml

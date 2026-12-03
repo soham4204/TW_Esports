@@ -22,7 +22,11 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/((?!api/|static/|sitemap\\.xml|_spa(?:\\.html)?|favicon\\.ico|manifest\\.json|robots\\.txt|site\\.webmanifest|logo.*\\.png|android-chrome.*\\.png|apple-touch-icon\\.png).*)",
+      "source": "/sitemap",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/((?!api/|static/|sitemap\\.xml|sitemap|_spa(?:\\.html)?|favicon\\.ico|manifest\\.json|robots\\.txt|site\\.webmanifest|logo.*\\.png|android-chrome.*\\.png|apple-touch-icon\\.png).*)",
       "destination": "/_spa"
     }
   ]
