@@ -124,7 +124,7 @@ async function fetchPublishedArticles() {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch('https://www.r7esports.in/api/articles/manage?action=list_published', {
+    const res = await fetch('https://r7esports.in/api/articles/manage?action=list_published', {
       signal: controller.signal
     });
     clearTimeout(timer);
@@ -245,7 +245,7 @@ async function run() {
         title: 'R7 Esports | Brawl Stars Tournaments, News & Leaderboards',
         description:
           'R7 Esports: Join free Brawl Stars tournaments, read competitive esports news and guides, and climb live tournament leaderboards.',
-        canonical: `${BASE_URL}/home`
+        canonical: `${BASE_URL}/`
       }
     },
     {
@@ -253,10 +253,10 @@ async function run() {
       outFile: 'tournaments.html',
       initialData: { route: '/tournaments', articles },
       meta: {
-        title: 'Brawl Stars Tournaments | R7 Esports',
+        title: 'R7 Esports | Brawl Stars Tournaments, News & Leaderboards',
         description:
-          'Browse active, upcoming, and completed Brawl Stars tournaments on R7 Esports. Free registration and automated scoring.',
-        canonical: `${BASE_URL}/tournaments`
+          'R7 Esports: Join free Brawl Stars tournaments, read competitive esports news and guides, and climb live tournament leaderboards.',
+        canonical: `${BASE_URL}/`
       }
     },
     {

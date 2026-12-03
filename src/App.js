@@ -16,10 +16,35 @@ import Disclaimer from './routes/Disclaimer';
 import DiscordCallback from './routes/DiscordCallback';
 import Footer from './components/Footer';
 
-function ScrollToTop() {
+const CANONICAL_HOST = 'https://r7esports.in';
+
+function RouteEffects() {
   const { pathname } = useLocation();
   useEffect(() => {
     window.scrollTo(0, 0);
+
+    // ArticlePage manages its own article canonical & OpenGraph metadata
+    if (pathname.startsWith('/news/') && pathname.length > 6) {
+      return;
+    }
+
+    const normalizedPath = (pathname === '/' || pathname === '/home' || pathname === '/tournaments')
+      ? '/'
+      : pathname.replace(/\/+$/, '') || '/';
+    const canonicalUrl = `${CANONICAL_HOST}${normalizedPath}`;
+
+    let canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (!canonicalEl) {
+      canonicalEl = document.createElement('link');
+      canonicalEl.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.setAttribute('href', canonicalUrl);
+
+    const ogUrlEl = document.querySelector('meta[property="og:url"]');
+    if (ogUrlEl) {
+      ogUrlEl.setAttribute('content', canonicalUrl);
+    }
   }, [pathname]);
   return null;
 }
@@ -27,7 +52,7 @@ function ScrollToTop() {
 export function AppRoutes() {
   return (
     <div className="App min-h-screen flex flex-col bg-slate-950 font-poppins">
-      <ScrollToTop />
+      <RouteEffects />
       <div className="flex-1 flex flex-col">
         <Routes>
           {/* Main User Flow */}
