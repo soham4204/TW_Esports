@@ -18,9 +18,6 @@ const PrivacyPolicy = () => {
             <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tight">
               Privacy Policy – R7 Esports
             </h1>
-            <p className="text-sm text-slate-400 font-medium mt-1">
-              Last Updated: December 4, 2026
-            </p>
           </div>
         </div>
 
@@ -28,7 +25,7 @@ const PrivacyPolicy = () => {
           {/* Intro */}
           <div className="space-y-3 border-b border-slate-800 pb-6">
             <p>
-              R7 Esports (&quot;R7&quot;, &quot;we&quot;, &quot;our&quot; or &quot;us&quot;) respects the privacy of its visitors, registered players and tournament participants. This Privacy Policy explains what information we collect, how we use it, where it is stored and how third-party services support our platform.
+              R7 Esports respects the privacy of its visitors, registered players and tournament participants. This Privacy Policy explains what information we collect, how we use it, where it is stored and how third-party services support our platform.
             </p>
             <p className="font-medium text-white">
               By accessing or using our website, you acknowledge this Privacy Policy.
