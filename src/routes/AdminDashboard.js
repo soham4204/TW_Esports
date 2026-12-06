@@ -79,6 +79,8 @@ const AdminDashboard = () => {
     const [endsAt, setEndsAt] = useState('');
 
     const [showForm, setShowForm] = useState(false);
+    const [isSavingTournament, setIsSavingTournament] = useState(false);
+    const [tournamentError, setTournamentError] = useState('');
     const [successMessage, setSuccessMessage] = useState('');
     const [tournaments, setTournaments] = useState([]);
     const [selectedTournament, setSelectedTournament] = useState(null);
@@ -422,6 +424,7 @@ const AdminDashboard = () => {
         setEndsAt('');
         setIsEditing(false);
         setEditingId(null);
+        setTournamentError('');
     };
 
     const handleEditTournament = (tournament) => {
@@ -441,55 +444,102 @@ const AdminDashboard = () => {
         setSelectedTournament(null);
     };
 
+    const getAdminCredentials = async () => {
+        const sessionToken = sessionStorage.getItem('r7_admin_token') || '';
+        let idToken = '';
+        if (auth.currentUser) {
+            try {
+                idToken = await auth.currentUser.getIdToken();
+            } catch (e) {}
+        }
+        const primaryToken = sessionToken || idToken;
+        const headers = {};
+        if (primaryToken) headers.Authorization = `Bearer ${primaryToken}`;
+        if (idToken) headers['X-Firebase-Token'] = idToken;
+        return { token: primaryToken, headers };
+    };
+
     const handleDeleteTournament = async (tournamentId) => {
         if (window.confirm('Are you sure you want to delete this tournament?')) {
+            setTournamentError('');
             try {
-                await db.collection('tournaments').doc(tournamentId).delete();
-                setSuccessMessage('Tournament deleted successfully');
-                fetchTournaments();
-                setSelectedTournament(null);
+                const creds = await getAdminCredentials();
+                const res = await axios.post('/api/tournaments/manage', {
+                    action: 'delete',
+                    token: creds.token,
+                    id: tournamentId
+                }, {
+                    headers: creds.headers
+                });
+                if (res.data?.success) {
+                    setSuccessMessage('Tournament deleted successfully');
+                    fetchTournaments();
+                    setSelectedTournament(null);
+                    setTimeout(() => setSuccessMessage(''), 5000);
+                }
             } catch (error) {
                 console.error('Error deleting tournament: ', error);
+                const msg = error.response?.data?.error || error.message || 'Failed to delete tournament';
+                setTournamentError(msg);
+                alert('Error deleting tournament: ' + msg);
             }
         }
     };    
 
     const handleSubmit = async (e) => {
         e.preventDefault();
+        setTournamentError('');
+
         if (!thumbnailURL) {
             alert("Please upload a thumbnail first.");
             return;
         }
 
+        const toIsoSafe = (val) => {
+            if (!val) return null;
+            const d = new Date(val);
+            return isNaN(d.getTime()) ? null : d.toISOString();
+        };
+
+        setIsSavingTournament(true);
         try {
             const tournamentData = {
-                name: tournamentName,
-                description,
+                name: tournamentName.trim(),
+                description: description.trim(),
                 thumbnail: thumbnailURL,
                 slots: Number(slots) || 0,
-                discordlink,
+                discordlink: discordlink.trim(),
                 type,
                 category: category || 'trophy',
                 prizePool: Number(prizePool) || 0,
-                startsAt: startsAt ? new Date(startsAt).toISOString() : null,
-                endsAt: endsAt ? new Date(endsAt).toISOString() : null,
-                updatedAt: new Date(),
-                ...(isEditing ? {} : { createdAt: new Date() })
+                startsAt: toIsoSafe(startsAt),
+                endsAt: toIsoSafe(endsAt)
             };
 
-            if (isEditing) {
-                await db.collection('tournaments').doc(editingId).update(tournamentData);
-                setSuccessMessage('Tournament updated successfully');
-            } else {
-                await db.collection('tournaments').add(tournamentData); 
-                setSuccessMessage('Tournament added successfully');
-            }
+            const creds = await getAdminCredentials();
+            const res = await axios.post('/api/tournaments/manage', {
+                action: 'save',
+                token: creds.token,
+                id: isEditing ? editingId : undefined,
+                tournamentData
+            }, {
+                headers: creds.headers
+            });
 
-            resetForm();
-            setShowForm(false);
-            fetchTournaments();
+            if (res.data?.success) {
+                setSuccessMessage(isEditing ? 'Tournament updated successfully' : 'Tournament published successfully');
+                resetForm();
+                setShowForm(false);
+                fetchTournaments();
+                setTimeout(() => setSuccessMessage(''), 5000);
+            }
         } catch (error) {
             console.error('Error saving tournament: ', error);
+            const msg = error.response?.data?.error || error.message || 'Failed to publish tournament';
+            setTournamentError(msg);
+            alert('Error saving tournament: ' + msg);
+        } finally {
+            setIsSavingTournament(false);
         }
     };
 
@@ -1380,12 +1430,28 @@ const AdminDashboard = () => {
                                 </div>
                             </div>
 
+                            {tournamentError && (
+                                <div className="bg-red-500/10 border border-red-500/30 text-red-300 px-4 py-3 rounded-xl text-sm flex items-center gap-2">
+                                    <AlertCircle className="h-4 w-4 shrink-0" />
+                                    <span>{tournamentError}</span>
+                                </div>
+                            )}
+
                             <button
                                 type="submit"
-                                className="w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white px-6 py-4 rounded-xl font-black text-lg transition-all shadow-xl shadow-indigo-500/20 flex items-center justify-center gap-2"
+                                disabled={isSavingTournament || isUploading}
+                                className="w-full bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 disabled:opacity-60 disabled:cursor-not-allowed text-white px-6 py-4 rounded-xl font-black text-lg transition-all shadow-xl shadow-indigo-500/20 flex items-center justify-center gap-2"
                             >
-                                {isEditing ? <Edit className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
-                                {isEditing ? 'Save Tournament Changes' : 'Publish Tournament'}
+                                {isSavingTournament ? (
+                                    <Loader2 className="h-5 w-5 animate-spin" />
+                                ) : isEditing ? (
+                                    <Edit className="h-5 w-5" />
+                                ) : (
+                                    <Plus className="h-5 w-5" />
+                                )}
+                                {isSavingTournament
+                                    ? (isEditing ? 'Saving Changes...' : 'Publishing Tournament...')
+                                    : (isEditing ? 'Save Tournament Changes' : 'Publish Tournament')}
                             </button>
                         </form>
                     </div>
