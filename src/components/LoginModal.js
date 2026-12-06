@@ -4,7 +4,7 @@ import { X } from 'lucide-react';
 const LoginModal = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
-  const DISCORD_CLIENT_ID = "1482318118649856031";
+  const DISCORD_CLIENT_ID = process.env.REACT_APP_DISCORD_CLIENT_ID || "1509568462861631650";
   
   // Use current origin for redirect rules
   const REDIRECT_URI = `${window.location.origin}/auth/discord/callback`;

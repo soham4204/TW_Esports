@@ -26,8 +26,8 @@ if (!admin.apps.length) {
   admin.initializeApp(adminConfig);
 }
 
-const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || "1482318118649856031";
-const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET || "g8bNvE4jXx3Zo3T6MZDCb1XruCJKVTjo";
+const DISCORD_CLIENT_ID = process.env.DISCORD_CLIENT_ID || "1509568462861631650";
+const DISCORD_CLIENT_SECRET = process.env.DISCORD_CLIENT_SECRET || "";
 
 // Vercel serverless function export
 module.exports = async (req, res) => {
@@ -52,7 +52,13 @@ module.exports = async (req, res) => {
       const { code, redirectUri } = req.body;
       
       if (!code) {
-        return res.status(400).send("Missing OAuth code");
+        return res.status(400).json({ error: "Missing OAuth code" });
+      }
+
+      if (!DISCORD_CLIENT_SECRET) {
+        return res.status(500).json({
+          error: "DISCORD_CLIENT_SECRET is not configured in Vercel Environment Variables for Discord App " + DISCORD_CLIENT_ID
+        });
       }
 
       // 2. Exchange 'code' for an Access Token
