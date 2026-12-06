@@ -15,14 +15,20 @@ const DiscordCallback = () => {
     hasFetched.current = true;
 
     const handleCallback = async () => {
-      // 1. Get the code from the URL
+      // 1. Check if Discord returned an OAuth error or missing code
       const searchParams = new URLSearchParams(location.search);
+      const oauthError = searchParams.get('error_description') || searchParams.get('error');
       const code = searchParams.get('code');
+
+      if (oauthError) {
+        setStatus('error');
+        setErrorMessage(`Discord authorization error: ${oauthError}`);
+        return;
+      }
 
       if (!code) {
         setStatus('error');
         setErrorMessage('No authorization code found from Discord.');
-        // If there's no code, maybe redirect home after a delay
         setTimeout(() => navigate('/home'), 3000);
         return;
       }

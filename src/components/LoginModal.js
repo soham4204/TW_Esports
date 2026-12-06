@@ -11,7 +11,7 @@ const LoginModal = ({ isOpen, onClose }) => {
 
   const handleDiscordLogin = () => {
     // Standard OAuth2 Authorization URL
-    const authUrl = `https://discord.com/api/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&response_type=code&scope=identify`;
+    const authUrl = `https://discord.com/oauth2/authorize?client_id=${DISCORD_CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}&response_type=code&scope=identify`;
     
     // Redirect user to Discord
     window.location.href = authUrl;

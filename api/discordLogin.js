@@ -84,9 +84,14 @@ module.exports = async (req, res) => {
       const discordUser = userResponse.data;
       const uid = `discord:${discordUser.id}`;
       
+      const discNum = parseInt(discordUser.discriminator, 10);
+      const defaultAvatarIndex = Number.isFinite(discNum) && discNum > 0
+        ? discNum % 5
+        : Number((BigInt(discordUser.id) >> 22n) % 6n);
+
       const avatarUrl = discordUser.avatar 
         ? `https://cdn.discordapp.com/avatars/${discordUser.id}/${discordUser.avatar}.png`
-        : `https://cdn.discordapp.com/embed/avatars/${parseInt(discordUser.discriminator) % 5}.png`;
+        : `https://cdn.discordapp.com/embed/avatars/${defaultAvatarIndex}.png`;
 
       // 4. Save/Update user profile in Firestore
       await db.collection("users").doc(uid).set({
@@ -110,7 +115,11 @@ module.exports = async (req, res) => {
       });
       
     } catch (error) {
-      console.error("Discord Auth Error:", error.response ? error.response.data : error.message);
-      return res.status(500).json({ error: "Failed to authenticate with Discord" });
+      const discordErr = error.response?.data;
+      console.error("Discord Auth Error:", discordErr || error.message);
+      const detail = discordErr?.error_description || discordErr?.error || error.message || "Failed to authenticate with Discord";
+      return res.status(error.response?.status && error.response.status < 500 ? error.response.status : 500).json({
+        error: `Failed to authenticate with Discord: ${detail}`
+      });
     }
 };
