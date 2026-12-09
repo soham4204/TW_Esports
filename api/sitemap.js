@@ -68,6 +68,33 @@ module.exports = async (req, res) => {
   const seenLocs = new Set(staticPublicUrls.map((u) => u.loc));
   const allUrls = [...staticPublicUrls];
 
+  // 1. Fetch public tournament pages dynamically from Firestore
+  try {
+    const tourneySnap = await db.collection('tournaments').get();
+    const tournamentEntries = [];
+    tourneySnap.forEach((doc) => {
+      const d = doc.data() || {};
+      const cleanId = encodeURIComponent(doc.id);
+      const loc = `${BASE_URL}/tournament/${cleanId}`;
+      if (seenLocs.has(loc)) return;
+      seenLocs.add(loc);
+
+      const lastmod = toIsoDay(d.updatedAt || d.createdAt || d.startsAt, today);
+      tournamentEntries.push({
+        loc,
+        lastmod,
+        changefreq: 'daily',
+        priority: '0.8'
+      });
+    });
+
+    tournamentEntries.sort((a, b) => b.lastmod.localeCompare(a.lastmod));
+    allUrls.push(...tournamentEntries);
+  } catch (err) {
+    console.error('Sitemap tournaments query warning:', err);
+  }
+
+  // 2. Fetch published news/article pages dynamically from Firestore (excludes drafts & unpublished)
   try {
     const snap = await db.collection('articles')
       .where('status', '==', 'published')
@@ -93,12 +120,10 @@ module.exports = async (req, res) => {
       });
     });
 
-    // Sort newest published articles first
     articleEntries.sort((a, b) => b.lastmod.localeCompare(a.lastmod));
     allUrls.push(...articleEntries);
   } catch (err) {
-    console.error('Sitemap Firestore query warning:', err);
-    // Keep serving valid XML for public static routes even on transient Firestore error
+    console.error('Sitemap articles query warning:', err);
   }
 
   const urlNodes = allUrls
