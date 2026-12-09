@@ -11,6 +11,17 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.r7esports.in"
+        }
+      ],
+      "destination": "https://r7esports.in/$1",
+      "statusCode": 301
+    },
+    {
       "source": "/ads.txt",
       "destination": "https://srv.adstxtmanager.com/19390/r7esports.in",
       "permanent": false

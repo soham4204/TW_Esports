@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Navbar from '../components/Navbar';
 import { AlertTriangle } from 'lucide-react';
 
 const Disclaimer = () => {
+  useEffect(() => {
+    document.title = 'Disclaimer | R7 Esports';
+  }, []);
+
   return (
     <div className="min-h-screen bg-slate-950 text-white pb-12">
       <Navbar />

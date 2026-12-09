@@ -82,8 +82,7 @@ function toIsoDate(val) {
   }
 }
 
-async function fetchPublishedArticles() {
-  // 1. Try Firebase Admin SDK directly if credentials are present in build env
+function getAdminFirestore() {
   try {
     const admin = require('firebase-admin');
     let initialized = admin.apps.length > 0;
@@ -98,9 +97,19 @@ async function fetchPublishedArticles() {
         initialized = true;
       }
     }
+    return initialized ? admin.firestore() : null;
+  } catch (err) {
+    console.warn('[prerender] Admin SDK init skipped:', err.message);
+    return null;
+  }
+}
 
-    if (initialized) {
-      const snap = await admin.firestore().collection('articles').where('status', '==', 'published').get();
+async function fetchPublishedArticles() {
+  // 1. Try Firebase Admin SDK directly if credentials are present in build env
+  try {
+    const adminDb = getAdminFirestore();
+    if (adminDb) {
+      const snap = await adminDb.collection('articles').where('status', '==', 'published').get();
       const articles = [];
       snap.forEach((doc) => {
         const d = doc.data() || {};
@@ -137,6 +146,63 @@ async function fetchPublishedArticles() {
     }
   } catch (err) {
     console.warn('[prerender] Public API article fetch skipped:', err.message);
+  }
+
+  return [];
+}
+
+async function fetchTournaments() {
+  // 1. Try Firebase Admin SDK directly if credentials are present in build env
+  try {
+    const adminDb = getAdminFirestore();
+    if (adminDb) {
+      const snap = await adminDb.collection('tournaments').get();
+      const tournaments = [];
+      snap.forEach((doc) => {
+        const d = doc.data() || {};
+        tournaments.push({
+          id: doc.id,
+          name: d.name || 'Tournament',
+          description: d.description || '',
+          bannerImage: d.bannerImage || d.image || ''
+        });
+      });
+      console.log(`[prerender] Loaded ${tournaments.length} tournament(s) via Firebase Admin SDK.`);
+      return tournaments;
+    }
+  } catch (err) {
+    console.warn('[prerender] Admin SDK tournament fetch skipped:', err.message);
+  }
+
+  // 2. Fallback to public Firestore REST API for tournament metadata
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const res = await fetch(
+      'https://firestore.googleapis.com/v1/projects/tw-esports-46ca3/databases/(default)/documents/tournaments?pageSize=100',
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (res.ok) {
+      const data = await res.json();
+      const docs = Array.isArray(data.documents) ? data.documents : [];
+      const tournaments = docs
+        .map((doc) => {
+          const id = String(doc.name || '').split('/').pop();
+          const f = doc.fields || {};
+          return {
+            id,
+            name: f.name?.stringValue || 'Tournament',
+            description: f.description?.stringValue || '',
+            bannerImage: f.bannerImage?.stringValue || f.image?.stringValue || ''
+          };
+        })
+        .filter((t) => Boolean(t.id));
+      console.log(`[prerender] Loaded ${tournaments.length} tournament(s) via Firestore REST API.`);
+      return tournaments;
+    }
+  } catch (err) {
+    console.warn('[prerender] Firestore REST tournament fetch skipped:', err.message);
   }
 
   return [];
@@ -223,7 +289,10 @@ async function run() {
   }
 
   const { renderRoute } = require(path.join(SRC_DIR, 'ssr-entry.js'));
-  const articles = await fetchPublishedArticles();
+  const [articles, tournaments] = await Promise.all([
+    fetchPublishedArticles(),
+    fetchTournaments()
+  ]);
 
   const routesToRender = [
     {
@@ -379,6 +448,28 @@ async function run() {
             }
           }
         }
+      }
+    });
+  }
+
+  // Add pre-rendered shell + canonical metadata for every tournament page (live scores stay client-side)
+  for (const t of tournaments) {
+    if (!t.id) continue;
+    const cleanId = encodeURIComponent(t.id);
+    const routePath = `/tournament/${cleanId}`;
+    const desc = t.description
+      ? String(t.description).replace(/\s+/g, ' ').trim().slice(0, 155)
+      : `Join ${t.name} on R7 Esports. View schedule, rules, registration status, and live tournament leaderboard.`;
+
+    routesToRender.push({
+      route: routePath,
+      outFile: path.join('tournament', `${cleanId}.html`),
+      initialData: null,
+      meta: {
+        title: `${t.name} | R7 Esports`,
+        description: desc,
+        canonical: `${BASE_URL}${routePath}`,
+        ogImage: t.bannerImage || `${BASE_URL}/logo512.png`
       }
     });
   }

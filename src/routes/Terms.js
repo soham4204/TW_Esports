@@ -1,8 +1,12 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import Navbar from '../components/Navbar';
 import { FileText } from 'lucide-react';
 
 const Terms = () => {
+  useEffect(() => {
+    document.title = 'Terms & Conditions | R7 Esports';
+  }, []);
+
   return (
     <div className="min-h-screen bg-slate-950 text-white pb-12">
       <Navbar />

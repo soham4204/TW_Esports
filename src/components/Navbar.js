@@ -78,7 +78,7 @@ const Navbar = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo / Home Link */}
-          <Link className="flex items-center group shrink-0" to="/home">
+          <Link className="flex items-center group shrink-0" to="/">
             <div className="flex items-center space-x-2.5">
               <div className="relative h-9 w-9 overflow-hidden">
                 <img
@@ -95,7 +95,7 @@ const Navbar = () => {
 
           {/* Desktop Navigation Links */}
           <div className="hidden md:flex items-center space-x-1">
-            <NavLink to="/home" active={isTournamentsActive}>
+            <NavLink to="/" active={isTournamentsActive}>
               <Swords size={17} />
               <span>Tournaments</span>
             </NavLink>
@@ -180,7 +180,7 @@ const Navbar = () => {
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden bg-slate-900 border-t border-slate-800 px-4 py-3 space-y-1.5 shadow-2xl">
-          <MobileNavLink to="/home" active={isTournamentsActive}>
+          <MobileNavLink to="/" active={isTournamentsActive}>
             <Swords size={18} />
             <span>Tournaments</span>
           </MobileNavLink>
