@@ -174,8 +174,36 @@ async function syncPlayerTrophies(db, tournamentId, cleanTag, tourney, teamsMap)
     ? (regDoc.registeredAt.toDate ? regDoc.registeredAt.toDate() : new Date(regDoc.registeredAt))
     : null;
 
-  const discordUsername = regDoc?.discordUsername || regDoc?.teamName || null;
-  const discordId = regDoc?.discordId || null;
+  let discordUsername = (regDoc?.discordUsername && !String(regDoc.discordUsername).startsWith('#'))
+    ? regDoc.discordUsername
+    : null;
+  let discordId = regDoc?.discordId || (regDoc?.id?.startsWith('discord:') ? regDoc.id.slice(8) : null);
+
+  // Fallback: look up linked user account by Brawl Stars tag so Discord username is never lost
+  if (!discordUsername || !discordId) {
+    try {
+      const userSnap = await db.collection('users')
+        .where('brawlStarsTag', 'in', [formattedTag, cleanTag])
+        .limit(1)
+        .get();
+      if (!userSnap.empty) {
+        const uDoc = userSnap.docs[0];
+        const uData = uDoc.data() || {};
+        if (!discordUsername && uData.username && !String(uData.username).startsWith('#')) {
+          discordUsername = uData.username;
+        }
+        if (!discordId) {
+          discordId = uData.discordId || (uDoc.id.startsWith('discord:') ? uDoc.id.slice(8) : null);
+        }
+      }
+    } catch (lookupErr) {
+      console.warn('Users Discord lookup warning:', lookupErr.message);
+    }
+  }
+
+  if (!discordUsername && regDoc?.teamName && !String(regDoc.teamName).startsWith('#')) {
+    discordUsername = regDoc.teamName;
+  }
 
   // Fetch battle log from Supercell API
   const response = await axios.get(`${PROXY_URL}/players/%23${cleanTag}/battlelog`, {

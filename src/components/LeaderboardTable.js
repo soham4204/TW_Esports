@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { db } from '../firebase-config';
 import { Trophy, RefreshCw, Swords } from 'lucide-react';
 import axios from 'axios';
@@ -8,6 +8,8 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
   const [rawScores, setRawScores] = useState([]);
   const [leaderboard, setLeaderboard] = useState([]);
   const [teamsMap, setTeamsMap] = useState({});
+  const [userProfilesMap, setUserProfilesMap] = useState({});
+  const fetchedUserTagsRef = useRef(new Set());
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState('');
@@ -24,6 +26,8 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
     setRawTeams([]);
     setRawScores([]);
     setTeamsMap({});
+    setUserProfilesMap({});
+    fetchedUserTagsRef.current = new Set();
     setLeaderboard([]);
     setSyncMsg('');
 
@@ -158,6 +162,61 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
     setLeaderboard(sorted);
   }, [rawTeams, rawScores]);
 
+  // Backfill missing Discord usernames from registered `users` profiles by brawlStarsTag
+  useEffect(() => {
+    const missingTags = [];
+    for (const row of leaderboard) {
+      const hasValidDiscord =
+        (row.discordUsername && !row.discordUsername.startsWith('#')) ||
+        (teamsMap[row.cleanTag]?.discordUsername && !teamsMap[row.cleanTag].discordUsername.startsWith('#'));
+
+      if (!hasValidDiscord && row.cleanTag && !fetchedUserTagsRef.current.has(row.cleanTag)) {
+        missingTags.push(row.cleanTag);
+        fetchedUserTagsRef.current.add(row.cleanTag);
+      }
+    }
+
+    if (missingTags.length === 0) return;
+
+    let cancelled = false;
+    (async () => {
+      const candidates = [];
+      for (const cTag of missingTags) {
+        candidates.push(`#${cTag}`, cTag);
+      }
+
+      const foundProfiles = {};
+      for (let i = 0; i < candidates.length; i += 10) {
+        const chunk = candidates.slice(i, i + 10);
+        try {
+          const snap = await db.collection('users').where('brawlStarsTag', 'in', chunk).get();
+          snap.forEach((doc) => {
+            const u = doc.data() || {};
+            const cTag = (u.brawlStarsTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+            if (!cTag) return;
+            const resolvedDiscordId = u.discordId || (doc.id.startsWith('discord:') ? doc.id.slice(8) : null);
+            if (u.username || resolvedDiscordId) {
+              foundProfiles[cTag] = {
+                username: u.username || null,
+                discordId: resolvedDiscordId || null
+              };
+            }
+          });
+        } catch (err) {
+          console.error('User profile lookup error:', err);
+        }
+      }
+
+      if (!cancelled && Object.keys(foundProfiles).length > 0) {
+        setUserProfilesMap((prev) => ({ ...prev, ...foundProfiles }));
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [leaderboard, teamsMap]);
+
   // Display helper: Discord username on top in bold white, Supercell Player Tag on line 2
   const getPlayerDisplayName = (row) => {
     if (!row) return 'Player';
@@ -169,8 +228,11 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
     if (team?.discordUsername && !team.discordUsername.startsWith('#')) {
       return team.discordUsername;
     }
-    if (row.discordId) return row.discordId;
-    if (team?.discordId) return team.discordId;
+
+    const userProfile = userProfilesMap[cleanTag];
+    if (userProfile?.username && !userProfile.username.startsWith('#')) {
+      return userProfile.username;
+    }
 
     const isMe = currentPlayerTag && cleanTag === currentPlayerTag.toUpperCase().replace(/[^0-9A-Z]/g, '');
     if (isMe) {
@@ -182,6 +244,10 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         }
       } catch (e) {}
     }
+
+    if (row.discordId) return row.discordId;
+    if (team?.discordId) return team.discordId;
+    if (userProfile?.discordId) return userProfile.discordId;
 
     if (row.teamName && !row.teamName.startsWith('#')) return row.teamName;
     if (team?.teamName && !team.teamName.startsWith('#')) return team.teamName;
@@ -217,6 +283,8 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
   };
 
   const isRanked = tournamentCategory === 'ranked';
+  const cleanCurrentTag = (currentPlayerTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const isCurrentPlayerRegistered = Boolean(cleanCurrentTag && teamsMap[cleanCurrentTag]);
   const showPodium = leaderboard.length >= 3 && leaderboard.some((r) => (r.totalScore || 0) > 0);
   const top1 = leaderboard[0];
   const top2 = leaderboard[1];
@@ -294,7 +362,7 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
             </p>
           </div>
 
-          {currentPlayerTag && (
+          {isCurrentPlayerRegistered && (
             <button
               onClick={handleSync}
               disabled={syncing}

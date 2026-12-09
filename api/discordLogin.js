@@ -115,6 +115,7 @@ module.exports = async (req, res) => {
         token: customToken,
         user: {
           uid,
+          discordId: discordUser.id,
           username: discordUser.username,
           avatar: avatarUrl
         }

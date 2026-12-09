@@ -38,16 +38,31 @@ export default function MyAccount() {
     const unsubscribe = auth.onAuthStateChanged(async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
+        let localProfile = null;
         try {
           const cached = localStorage.getItem('discordUser');
-          if (cached) setDiscordProfile(JSON.parse(cached));
+          if (cached) {
+            localProfile = JSON.parse(cached);
+            setDiscordProfile(localProfile);
+          }
         } catch (e) {}
 
         try {
           const userDoc = await db.collection('users').doc(currentUser.uid).get();
-          if (userDoc.exists && userDoc.data().brawlStarsTag) {
-            setBrawlStarsTag(userDoc.data().brawlStarsTag);
-            setBrawlStarsName(userDoc.data().brawlStarsName || '');
+          if (userDoc.exists) {
+            const uData = userDoc.data();
+            if (uData.brawlStarsTag) {
+              setBrawlStarsTag(uData.brawlStarsTag);
+              setBrawlStarsName(uData.brawlStarsName || '');
+            }
+            if (uData.username && (!localProfile || !localProfile.username || !localProfile.discordId)) {
+              setDiscordProfile({
+                uid: currentUser.uid,
+                discordId: uData.discordId || (currentUser.uid.startsWith('discord:') ? currentUser.uid.slice(8) : null),
+                username: uData.username,
+                avatar: uData.avatar || localProfile?.avatar || null
+              });
+            }
           }
         } catch (err) {
           console.error('Error loading user profile:', err);

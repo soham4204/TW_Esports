@@ -69,18 +69,35 @@ const TournamentOverview = () => {
     const unsubscribe = auth.onAuthStateChanged(async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
+        let localProfile = null;
         const cachedProfile = localStorage.getItem('discordUser');
         if (cachedProfile) {
           try {
-            setDiscordProfile(JSON.parse(cachedProfile));
+            localProfile = JSON.parse(cachedProfile);
+            setDiscordProfile(localProfile);
           } catch (e) {}
         }
 
         try {
           const userDoc = await db.collection('users').doc(currentUser.uid).get();
-          if (userDoc.exists && userDoc.data().brawlStarsTag) {
-            setBrawlStarsTag(userDoc.data().brawlStarsTag);
-            setBrawlStarsName(userDoc.data().brawlStarsName || '');
+          if (userDoc.exists) {
+            const uData = userDoc.data();
+            if (uData.brawlStarsTag) {
+              setBrawlStarsTag(uData.brawlStarsTag);
+              setBrawlStarsName(uData.brawlStarsName || '');
+            }
+            if (uData.username && (!localProfile || !localProfile.username || !localProfile.discordId)) {
+              const mergedProfile = {
+                uid: currentUser.uid,
+                discordId: uData.discordId || (currentUser.uid.startsWith('discord:') ? currentUser.uid.slice(8) : null),
+                username: uData.username,
+                avatar: uData.avatar || localProfile?.avatar || null
+              };
+              setDiscordProfile(mergedProfile);
+              try {
+                localStorage.setItem('discordUser', JSON.stringify(mergedProfile));
+              } catch (e) {}
+            }
           }
         } catch (e) {
           console.error('Error fetching user brawl stars tag:', e);
@@ -207,10 +224,14 @@ const TournamentOverview = () => {
     setErrorMessage('');
 
     try {
+      const resolvedDiscordId =
+        discordProfile.discordId ||
+        (user?.uid?.startsWith('discord:') ? user.uid.slice(8) : null);
+
       await db.collection('tournaments').doc(id).collection('teams').doc(user.uid).set({
         teamName: brawlStarsName || discordProfile.username,
         discordUsername: discordProfile.username,
-        discordId: discordProfile.discordId || null,
+        discordId: resolvedDiscordId,
         avatar: discordProfile.avatar || null,
         playerTag: brawlStarsTag,
         brawlStarsName: brawlStarsName || '',
@@ -222,7 +243,7 @@ const TournamentOverview = () => {
           playerTag: brawlStarsTag,
           playerName: discordProfile.username || brawlStarsName,
           discordUsername: discordProfile.username,
-          discordId: discordProfile.discordId || null,
+          discordId: resolvedDiscordId,
           totalScore: 0,
           matchesPlayed: 0,
           lastSyncedAt: firebase.firestore.FieldValue.serverTimestamp()

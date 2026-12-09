@@ -622,6 +622,40 @@ const AdminDashboard = () => {
                 });
             });
 
+            // 3. Backfill any remaining missing Discord usernames from `users` collection
+            const missingTags = [];
+            playerMap.forEach((p, cTag) => {
+                if (!p.discordUsername || String(p.discordUsername).startsWith('#')) {
+                    missingTags.push(cTag);
+                }
+            });
+            if (missingTags.length > 0) {
+                const candidates = [];
+                missingTags.forEach(cTag => candidates.push('#' + cTag, cTag));
+                for (let i = 0; i < candidates.length; i += 10) {
+                    const chunk = candidates.slice(i, i + 10);
+                    try {
+                        const uSnap = await db.collection('users').where('brawlStarsTag', 'in', chunk).get();
+                        uSnap.forEach(uDoc => {
+                            const uData = uDoc.data() || {};
+                            const cTag = (uData.brawlStarsTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+                            const entry = playerMap.get(cTag);
+                            if (entry) {
+                                const resolvedDiscordId = uData.discordId || (uDoc.id.startsWith('discord:') ? uDoc.id.slice(8) : null);
+                                if (uData.username && !String(uData.username).startsWith('#')) {
+                                    entry.discordUsername = uData.username;
+                                }
+                                if (!entry.discordId && resolvedDiscordId) {
+                                    entry.discordId = resolvedDiscordId;
+                                }
+                            }
+                        });
+                    } catch (e) {
+                        console.error('Admin users lookup warning:', e);
+                    }
+                }
+            }
+
             const merged = Array.from(playerMap.values()).sort((a, b) => {
                 if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
                 if (b.matchesPlayed !== a.matchesPlayed) return b.matchesPlayed - a.matchesPlayed;
