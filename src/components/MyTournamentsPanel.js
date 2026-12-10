@@ -273,7 +273,7 @@ export default function MyTournamentsPanel({ user, authChecked = true, onOpenLog
                           {isRanked ? 'Ranked' : 'Trophy Ladder'}
                         </span>
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-yellow-500/10 text-yellow-400 border border-yellow-500/20 font-mono font-bold">
-                          <Coins size={11} /> ₹{t.prizePool || 5000}
+                          <Coins size={11} /> {t.prizePool || 5000} R7 Tokens
                         </span>
                       </div>
 

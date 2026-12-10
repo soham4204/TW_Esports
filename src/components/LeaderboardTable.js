@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { db } from '../firebase-config';
-import { Trophy, RefreshCw, Swords } from 'lucide-react';
+import { auth, db } from '../firebase-config';
+import { Trophy, RefreshCw, Swords, ChevronLeft, ChevronRight, User, LogIn } from 'lucide-react';
 import axios from 'axios';
+import LoginModal from './LoginModal';
+
+const PLAYERS_PER_PAGE = 10;
 
 export default function LeaderboardTable({ tournamentId, tournamentCategory, currentPlayerTag }) {
   const [rawTeams, setRawTeams] = useState([]);
@@ -13,6 +16,56 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [syncMsg, setSyncMsg] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Viewer authentication & profile state for the "Your Score" banner
+  const [authUser, setAuthUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [viewerProfile, setViewerProfile] = useState(null);
+  const [viewerTag, setViewerTag] = useState('');
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+
+  useEffect(() => {
+    const unsubscribeAuth = auth.onAuthStateChanged(async (currentUser) => {
+      setAuthUser(currentUser);
+      if (currentUser) {
+        let localProfile = null;
+        try {
+          const cached = localStorage.getItem('discordUser');
+          if (cached) {
+            localProfile = JSON.parse(cached);
+            setViewerProfile(localProfile);
+          }
+        } catch (e) {}
+
+        try {
+          const userDoc = await db.collection('users').doc(currentUser.uid).get();
+          if (userDoc.exists) {
+            const uData = userDoc.data() || {};
+            if (uData.brawlStarsTag) {
+              setViewerTag(uData.brawlStarsTag);
+            }
+            if (uData.username && (!localProfile || !localProfile.username || !localProfile.discordId)) {
+              setViewerProfile({
+                uid: currentUser.uid,
+                discordId: uData.discordId || (currentUser.uid.startsWith('discord:') ? currentUser.uid.slice(8) : null),
+                username: uData.username,
+                avatar: uData.avatar || localProfile?.avatar || null
+              });
+            }
+          }
+        } catch (err) {
+          console.error('Viewer profile lookup error:', err);
+        }
+      } else {
+        setViewerProfile(null);
+        setViewerTag('');
+      }
+      setAuthChecked(true);
+    });
+
+    return () => unsubscribeAuth();
+  }, []);
 
   // Real-time listeners for registered teams and score entries
   useEffect(() => {
@@ -29,6 +82,7 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
     setUserProfilesMap({});
     fetchedUserTagsRef.current = new Set();
     setLeaderboard([]);
+    setCurrentPage(1);
     setSyncMsg('');
 
     const unsubscribeTeams = db
@@ -283,12 +337,45 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
   };
 
   const isRanked = tournamentCategory === 'ranked';
-  const cleanCurrentTag = (currentPlayerTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const effectivePlayerTag = currentPlayerTag || viewerTag;
+  const cleanCurrentTag = (effectivePlayerTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
   const isCurrentPlayerRegistered = Boolean(cleanCurrentTag && teamsMap[cleanCurrentTag]);
   const showPodium = leaderboard.length >= 3 && leaderboard.some((r) => (r.totalScore || 0) > 0);
   const top1 = leaderboard[0];
   const top2 = leaderboard[1];
   const top3 = leaderboard[2];
+
+  // Pagination calculation (10 players per page)
+  const totalPages = Math.max(1, Math.ceil(leaderboard.length / PLAYERS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * PLAYERS_PER_PAGE;
+  const paginatedLeaderboard = leaderboard.slice(startIndex, startIndex + PLAYERS_PER_PAGE);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  // Identify logged-in player's rank & entry across ALL pages
+  const viewerDiscordId = viewerProfile?.discordId || (authUser?.uid?.startsWith('discord:') ? authUser.uid.slice(8) : null);
+  const myIndex = authUser
+    ? leaderboard.findIndex((row) => {
+        if (cleanCurrentTag && row.cleanTag === cleanCurrentTag) return true;
+        if (viewerDiscordId && (row.discordId === viewerDiscordId || row.id === `discord:${viewerDiscordId}`)) return true;
+        if (authUser?.uid && row.id === authUser.uid) return true;
+        return false;
+      })
+    : -1;
+  const myEntry = myIndex !== -1 ? leaderboard[myIndex] : null;
+  const myRank = myIndex !== -1 ? myIndex + 1 : null;
+  const myPage = myIndex !== -1 ? Math.floor(myIndex / PLAYERS_PER_PAGE) + 1 : null;
+  const myDisplayName = myEntry
+    ? getPlayerDisplayName(myEntry)
+    : (viewerProfile?.username || 'Player');
+  const myHasZeroBattles = myEntry
+    ? (myEntry.totalScore || 0) === 0 && (myEntry.eligibleBattlesCount || myEntry.matchesPlayed || 0) === 0
+    : true;
 
   return (
     <div className="space-y-6 mt-6 text-white">
@@ -339,6 +426,100 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         </div>
       )}
 
+      {/* Your Score Section (always visible above leaderboard pagination/table) */}
+      <section
+        aria-label="Your Tournament Score"
+        className="bg-slate-900/95 border border-blue-500/30 rounded-2xl p-4 sm:p-5 shadow-xl"
+      >
+        {!authChecked ? (
+          <div className="text-xs text-slate-400">Checking your tournament standing...</div>
+        ) : !authUser ? (
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#5865F2]/20 border border-[#5865F2]/40 flex items-center justify-center text-[#8ea1e1] shrink-0">
+                <User size={20} />
+              </div>
+              <div>
+                <p className="text-xs uppercase font-black tracking-wider text-blue-400">Your Score</p>
+                <p className="text-sm text-slate-300 mt-0.5">
+                  Log in with Discord to view your current rank and total tournament score.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsLoginModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#5865F2] hover:bg-[#4752C4] text-white font-black text-xs rounded-xl transition shadow-lg shadow-indigo-500/20 shrink-0"
+            >
+              <LogIn size={15} /> Login with Discord
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-11 h-11 rounded-xl bg-blue-600/20 border border-blue-500/40 flex items-center justify-center font-black text-blue-400 shrink-0">
+                  {myRank ? `#${myRank}` : '—'}
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase font-black tracking-wider text-blue-400">Your Score</p>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-base font-black text-white truncate">{myDisplayName}</span>
+                    {(myEntry?.playerTag || effectivePlayerTag) && (
+                      <span className="text-xs font-mono text-slate-400">
+                        {myEntry?.playerTag || effectivePlayerTag}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center flex-wrap gap-3 sm:gap-5">
+                <div className="bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2 text-center">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Rank</span>
+                  <span className="text-base font-black font-mono text-white">
+                    {myRank ? `#${myRank}` : 'Unranked'}
+                    {myRank && leaderboard.length > 0 && (
+                      <span className="text-[11px] text-slate-500 font-normal"> / {leaderboard.length}</span>
+                    )}
+                  </span>
+                </div>
+
+                <div className="bg-slate-950/90 border border-yellow-500/30 rounded-xl px-3.5 py-2 text-center">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Total Score</span>
+                  <span className="text-base font-black font-mono text-yellow-400">
+                    {(myEntry?.totalScore || 0).toLocaleString()}
+                    <span className="text-[11px] text-yellow-500/80 ml-1">pts</span>
+                  </span>
+                </div>
+
+                {myPage && myPage !== safePage && (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentPage(myPage)}
+                    className="px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-blue-300 text-xs font-bold transition"
+                  >
+                    Jump to Page {myPage}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {!myEntry ? (
+              <p className="text-xs text-slate-400 border-t border-slate-800/80 pt-2">
+                {!effectivePlayerTag
+                  ? 'No tournament score yet — link your Brawl Stars Player Tag and join this tournament to track points.'
+                  : 'No tournament score recorded yet — register for this tournament and sync your eligible matches.'}
+              </p>
+            ) : myHasZeroBattles ? (
+              <p className="text-xs text-slate-400 border-t border-slate-800/80 pt-2">
+                No tournament score yet — play eligible Brawl Stars modes during the tournament window and click Sync My Score.
+              </p>
+            ) : null}
+          </div>
+        )}
+      </section>
+
       {/* Full Leaderboard Table Card */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-6 bg-slate-950/70 border-b border-slate-800 gap-4">
@@ -387,83 +568,123 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
             No players registered yet. Be the first to join!
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <thead className="text-xs uppercase bg-slate-950/40 text-slate-400 font-bold border-b border-slate-800">
-                <tr>
-                  <th className="py-3 px-4 text-center w-16">Rank</th>
-                  <th className="py-3 px-4">Player</th>
-                  <th className="py-3 px-4 text-center text-emerald-400">Trophies +</th>
-                  <th className="py-3 px-4 text-center text-rose-400">Trophies -</th>
-                  <th className="py-3 px-4 text-center">Eligible Battles</th>
-                  <th className="py-3 px-4 text-right">Total Points</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 text-sm">
-                {leaderboard.map((row, index) => {
-                  const rank = index + 1;
-                  const isMe = currentPlayerTag && row.playerTag?.toUpperCase() === currentPlayerTag.toUpperCase();
+          <>
+            <div tabIndex={0} role="region" aria-label="Tournament leaderboard table" className="overflow-x-auto focus:outline-none">
+              <table className="w-full text-left">
+                <thead className="text-xs uppercase bg-slate-950/40 text-slate-400 font-bold border-b border-slate-800">
+                  <tr>
+                    <th scope="col" className="py-3 px-4 text-center w-16">Rank</th>
+                    <th scope="col" className="py-3 px-4">Player</th>
+                    <th scope="col" className="py-3 px-4 text-center text-emerald-400">Trophies +</th>
+                    <th scope="col" className="py-3 px-4 text-center text-rose-400">Trophies -</th>
+                    <th scope="col" className="py-3 px-4 text-center">Eligible Battles</th>
+                    <th scope="col" className="py-3 px-4 text-right">Total Points</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60 text-sm">
+                  {paginatedLeaderboard.map((row, index) => {
+                    const rank = startIndex + index + 1;
+                    const isMe = cleanCurrentTag && row.cleanTag === cleanCurrentTag;
 
-                  return (
-                    <tr
-                      key={row.cleanTag || row.id || row.playerTag}
-                      className={`hover:bg-slate-800/40 transition ${
-                        isMe ? 'bg-blue-600/10 border-l-4 border-blue-500' : ''
-                      }`}
-                    >
-                      <td className="py-4 px-4 text-center font-black">
-                        {rank === 1 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-500 text-black text-xs font-black shadow-md shadow-yellow-500/30">
-                            1
-                          </span>
-                        ) : rank === 2 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-300 text-black text-xs font-black">
-                            2
-                          </span>
-                        ) : rank === 3 ? (
-                          <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700 text-white text-xs font-black">
-                            3
-                          </span>
-                        ) : (
-                          <span className="text-slate-500">#{rank}</span>
-                        )}
-                      </td>
-                      <td className="py-4 px-4">
-                        <div className="flex items-center gap-2">
-                          <span className="font-bold text-white">{getPlayerDisplayName(row)}</span>
-                          {isMe && (
-                            <span className="text-[10px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded font-mono font-bold">
-                              YOU
+                    return (
+                      <tr
+                        key={row.cleanTag || row.id || row.playerTag}
+                        className={`hover:bg-slate-800/40 transition ${
+                          isMe ? 'bg-blue-600/10 border-l-4 border-blue-500' : ''
+                        }`}
+                      >
+                        <td className="py-4 px-4 text-center font-black">
+                          {rank === 1 ? (
+                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-500 text-black text-xs font-black shadow-md shadow-yellow-500/30">
+                              1
                             </span>
+                          ) : rank === 2 ? (
+                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-300 text-black text-xs font-black">
+                              2
+                            </span>
+                          ) : rank === 3 ? (
+                            <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-700 text-white text-xs font-black">
+                              3
+                            </span>
+                          ) : (
+                            <span className="text-slate-500">#{rank}</span>
                           )}
-                        </div>
-                        <div className="text-xs font-mono text-slate-400 mt-0.5">
-                          {row.playerTag}
-                        </div>
-                      </td>
-                      <td className="py-4 px-4 text-center font-mono font-bold text-emerald-400">
-                        +{row.totalTrophiesGained || 0}
-                      </td>
-                      <td className="py-4 px-4 text-center font-mono font-bold text-rose-400">
-                        -{row.totalTrophiesLost || 0}
-                      </td>
-                      <td className="py-4 px-4 text-center font-mono text-slate-300">
-                        {row.eligibleBattlesCount || row.matchesPlayed || 0}
-                      </td>
-                      <td className="py-4 px-4 text-right">
-                        <span className="text-lg font-black font-mono text-yellow-500">
-                          {(row.totalScore || 0).toLocaleString()}
-                        </span>
-                        <span className="text-xs text-slate-500 ml-1">pts</span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                        <td className="py-4 px-4">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-white">{getPlayerDisplayName(row)}</span>
+                            {isMe && (
+                              <span className="text-[10px] bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded font-mono font-bold">
+                                YOU
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs font-mono text-slate-400 mt-0.5">
+                            {row.playerTag}
+                          </div>
+                        </td>
+                        <td className="py-4 px-4 text-center font-mono font-bold text-emerald-400">
+                          +{row.totalTrophiesGained || 0}
+                        </td>
+                        <td className="py-4 px-4 text-center font-mono font-bold text-rose-400">
+                          -{row.totalTrophiesLost || 0}
+                        </td>
+                        <td className="py-4 px-4 text-center font-mono text-slate-300">
+                          {row.eligibleBattlesCount || row.matchesPlayed || 0}
+                        </td>
+                        <td className="py-4 px-4 text-right">
+                          <span className="text-lg font-black font-mono text-yellow-500">
+                            {(row.totalScore || 0).toLocaleString()}
+                          </span>
+                          <span className="text-xs text-slate-500 ml-1">pts</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Leaderboard Pagination Controls */}
+            <nav
+              aria-label="Leaderboard pagination"
+              className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 bg-slate-950/60 border-t border-slate-800"
+            >
+              <p className="text-xs text-slate-400">
+                Showing <span className="font-bold text-slate-200">{startIndex + 1}</span>–
+                <span className="font-bold text-slate-200">{Math.min(startIndex + PLAYERS_PER_PAGE, leaderboard.length)}</span>{' '}
+                of <span className="font-bold text-slate-200">{leaderboard.length}</span> players
+              </p>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 disabled:opacity-40 disabled:pointer-events-none transition"
+                >
+                  <ChevronLeft size={15} /> Previous
+                </button>
+
+                <span className="text-xs font-mono text-slate-300 px-2">
+                  Page <strong className="text-white">{safePage}</strong> of <strong className="text-white">{totalPages}</strong>
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 disabled:opacity-40 disabled:pointer-events-none transition"
+                >
+                  Next <ChevronRight size={15} />
+                </button>
+              </div>
+            </nav>
+          </>
         )}
       </div>
+
+      <LoginModal isOpen={isLoginModalOpen} onClose={() => setIsLoginModalOpen(false)} />
     </div>
   );
 }

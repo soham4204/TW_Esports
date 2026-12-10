@@ -427,7 +427,7 @@ const TournamentOverview = () => {
                 </div>
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-slate-400 font-bold">Prize Pool</p>
-                  <p className="text-lg font-black text-yellow-400 font-mono">₹{tournament.prizePool || 5000}</p>
+                  <p className="text-lg font-black text-yellow-400 font-mono">{tournament.prizePool || 5000} R7 Tokens</p>
                 </div>
               </div>
 
@@ -846,7 +846,7 @@ const TournamentOverview = () => {
                   <Gift className="text-yellow-500" size={20} /> Prize Pool Distribution
                 </h3>
                 <span className="text-xl font-black font-mono text-yellow-400">
-                  ₹{tournament.prizePool || 5000}
+                  {tournament.prizePool || 5000} R7 Tokens
                 </span>
               </div>
 
@@ -854,21 +854,21 @@ const TournamentOverview = () => {
                 <div className="bg-gradient-to-b from-yellow-500/20 to-slate-950 border border-yellow-500/40 rounded-xl p-3.5 text-center">
                   <span className="text-2xl">🥇</span>
                   <p className="font-black text-yellow-400 text-sm mt-1">1st Place</p>
-                  <p className="text-lg font-black text-white font-mono mt-0.5">₹{Math.round((tournament.prizePool || 5000) * 0.5)}</p>
+                  <p className="text-base sm:text-lg font-black text-white font-mono mt-0.5">{Math.round((tournament.prizePool || 5000) * 0.5)} R7 Tokens</p>
                   <p className="text-[10px] text-slate-400">50%</p>
                 </div>
 
                 <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-center">
                   <span className="text-2xl">🥈</span>
                   <p className="font-black text-slate-300 text-sm mt-1">2nd Place</p>
-                  <p className="text-lg font-black text-white font-mono mt-0.5">₹{Math.round((tournament.prizePool || 5000) * 0.3)}</p>
+                  <p className="text-base sm:text-lg font-black text-white font-mono mt-0.5">{Math.round((tournament.prizePool || 5000) * 0.3)} R7 Tokens</p>
                   <p className="text-[10px] text-slate-400">30%</p>
                 </div>
 
                 <div className="bg-slate-950 border border-slate-800 rounded-xl p-3.5 text-center">
                   <span className="text-2xl">🥉</span>
                   <p className="font-black text-amber-600 text-sm mt-1">3rd Place</p>
-                  <p className="text-lg font-black text-white font-mono mt-0.5">₹{Math.round((tournament.prizePool || 5000) * 0.2)}</p>
+                  <p className="text-base sm:text-lg font-black text-white font-mono mt-0.5">{Math.round((tournament.prizePool || 5000) * 0.2)} R7 Tokens</p>
                   <p className="text-[10px] text-slate-400">20%</p>
                 </div>
               </div>

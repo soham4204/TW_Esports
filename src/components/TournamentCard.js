@@ -134,7 +134,7 @@ const TournamentCard = ({ tournament }) => {
             </span>
             <div className="flex items-center gap-1.5 mt-1 text-yellow-400 font-black font-mono">
               <Coins size={13} className="shrink-0" />
-              <span>₹{tournament.prizePool || 5000}</span>
+              <span>{tournament.prizePool || 5000} R7 Tokens</span>
             </div>
           </div>
         </div>

@@ -21,7 +21,7 @@ import {
     Clock, 
     RefreshCw, 
     Zap, 
-    IndianRupee, 
+    Coins, 
     Swords, 
     Sparkles, 
     Lock, 
@@ -1239,11 +1239,11 @@ const AdminDashboard = () => {
                                     </p>
                                 </div>
 
-                                {/* Prize Pool (INR) */}
+                                {/* Prize Pool (R7 Tokens) */}
                                 <div className="space-y-2">
-                                    <label className="text-sm font-semibold text-gray-300">Prize Pool (INR ₹)</label>
+                                    <label className="text-sm font-semibold text-gray-300">Prize Pool (R7 Tokens)</label>
                                     <div className="relative">
-                                        <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-emerald-400" />
+                                        <Coins className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-emerald-400" />
                                         <input
                                             type="number"
                                             value={prizePool}
@@ -1253,7 +1253,7 @@ const AdminDashboard = () => {
                                             min="0"
                                         />
                                     </div>
-                                    <div className="flex gap-2 pt-1">
+                                    <div className="flex flex-wrap gap-2 pt-1">
                                         {[1000, 2500, 5000, 10000].map(amt => (
                                             <button
                                                 key={amt}
@@ -1261,7 +1261,7 @@ const AdminDashboard = () => {
                                                 onClick={() => setPrizePool(amt)}
                                                 className="text-xs bg-gray-800 hover:bg-gray-700 border border-gray-700 px-2.5 py-1 rounded-lg text-emerald-400 font-bold transition-all"
                                             >
-                                                ₹{amt.toLocaleString()}
+                                                {amt.toLocaleString()} R7 Tokens
                                             </button>
                                         ))}
                                         <button
@@ -1534,8 +1534,8 @@ const AdminDashboard = () => {
 
                                             {tournament.prizePool > 0 && (
                                                 <div className="absolute bottom-3 left-3 px-3 py-1 rounded-lg text-xs font-black bg-emerald-950/80 text-emerald-300 border border-emerald-500/40 backdrop-blur-md flex items-center gap-1">
-                                                    <IndianRupee size={12} />
-                                                    <span>₹{Number(tournament.prizePool).toLocaleString()}</span>
+                                                    <Coins size={12} />
+                                                    <span>{Number(tournament.prizePool).toLocaleString()} R7 Tokens</span>
                                                 </div>
                                             )}
 
@@ -1611,7 +1611,7 @@ const AdminDashboard = () => {
                                 <p className="text-sm text-gray-400 mt-1 flex items-center gap-3">
                                     <span>Time: {formatDisplayDate(selectedTournament.startsAt)} - {formatDisplayDate(selectedTournament.endsAt)}</span>
                                     {selectedTournament.prizePool > 0 && (
-                                        <span className="text-emerald-400 font-bold">Prize Pool: ₹{Number(selectedTournament.prizePool).toLocaleString()}</span>
+                                        <span className="text-emerald-400 font-bold">Prize Pool: {Number(selectedTournament.prizePool).toLocaleString()} R7 Tokens</span>
                                     )}
                                 </p>
                             </div>
