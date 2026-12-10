@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { auth } from '../firebase-config';
 import {
-  Trophy,
   MessageCircle,
   Info,
   LogOut,
@@ -59,9 +58,9 @@ const Navbar = () => {
     location.pathname === '/' ||
     location.pathname === '/home' ||
     location.pathname === '/tournaments' ||
-    location.pathname.startsWith('/tournament/');
+    location.pathname.startsWith('/tournament/') ||
+    location.pathname === '/leaderboard';
 
-  const isLeaderboardActive = location.pathname === '/leaderboard';
   const isNewsActive = location.pathname.startsWith('/news');
   const isAccountActive =
     location.pathname.startsWith('/my-account') ||
@@ -98,13 +97,6 @@ const Navbar = () => {
             <NavLink to="/" active={isTournamentsActive}>
               <Swords size={17} />
               <span>Tournaments</span>
-            </NavLink>
-
-            <NavLink to="/leaderboard" active={isLeaderboardActive}>
-              <Trophy size={17} className={isLeaderboardActive ? 'text-white' : 'text-yellow-400'} />
-              <span className={isLeaderboardActive ? 'text-white font-bold' : 'text-yellow-400 font-bold'}>
-                Leaderboard
-              </span>
             </NavLink>
 
             <NavLink to="/news" active={isNewsActive}>
@@ -183,11 +175,6 @@ const Navbar = () => {
           <MobileNavLink to="/" active={isTournamentsActive}>
             <Swords size={18} />
             <span>Tournaments</span>
-          </MobileNavLink>
-
-          <MobileNavLink to="/leaderboard" active={isLeaderboardActive}>
-            <Trophy size={18} className={isLeaderboardActive ? 'text-white' : 'text-yellow-400'} />
-            <span>Leaderboard</span>
           </MobileNavLink>
 
           <MobileNavLink to="/news" active={isNewsActive}>

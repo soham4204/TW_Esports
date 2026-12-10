@@ -438,7 +438,7 @@ const HomeComponent = () => {
                 Tournaments
               </h2>
               <p className="text-xs sm:text-sm text-slate-400 mt-1">
-                Join active & upcoming Brawl Stars tournaments and compete on the live leaderboard.
+                Join active & upcoming Brawl Stars tournaments and compete for R7 Tokens.
               </p>
             </div>
 

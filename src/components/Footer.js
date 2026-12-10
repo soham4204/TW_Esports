@@ -19,7 +19,6 @@ const Footer = () => {
             <h4 className="text-white font-bold mb-4 uppercase text-xs tracking-widest">Navigation</h4>
             <ul className="space-y-2 text-sm text-slate-400">
               <li><Link to="/" className="hover:text-blue-400 transition-colors">All Tournaments</Link></li>
-              <li><Link to="/leaderboard" className="hover:text-blue-400 transition-colors">Leaderboard</Link></li>
               <li><Link to="/news" className="hover:text-blue-400 transition-colors">News & Articles</Link></li>
               <li><Link to="/my-account" className="hover:text-blue-400 transition-colors">My Account</Link></li>
               <li><Link to="/contactus" className="hover:text-blue-400 transition-colors">Contact Us</Link></li>
