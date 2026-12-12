@@ -11,306 +11,255 @@ const PrivacyPolicy = () => {
   return (
     <div className="min-h-screen bg-slate-950 text-white pb-16 font-poppins">
       <Navbar />
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 mt-10 sm:mt-12">
-        <div className="flex items-start sm:items-center gap-4 mb-8">
-          <ShieldCheck size={40} className="text-blue-500 shrink-0 mt-1 sm:mt-0" />
+      <main className="max-w-4xl mx-auto px-4 sm:px-6 mt-10 sm:mt-12">
+        <header className="flex items-start gap-4 mb-8">
+          <ShieldCheck size={38} className="text-blue-500 shrink-0 mt-1" />
           <div>
             <h1 className="text-3xl sm:text-4xl font-black uppercase tracking-tight">
-              Privacy Policy – R7 Esports
+              Privacy Policy
             </h1>
+            <p className="text-sm text-slate-500 mt-2">R7 Esports · Last updated: 12 December 2026</p>
           </div>
-        </div>
+        </header>
 
         <div className="bg-slate-900 border border-slate-800 p-6 sm:p-10 rounded-3xl space-y-8 text-slate-300 leading-relaxed shadow-2xl">
-          {/* Intro */}
-          <div className="space-y-3 border-b border-slate-800 pb-6">
+          <section className="space-y-3 border-b border-slate-800 pb-6">
             <p>
-              R7 Esports respects the privacy of its visitors, registered players and tournament participants. This Privacy Policy explains what information we collect, how we use it, where it is stored and how third-party services support our platform.
+              This Privacy Policy explains how R7 Esports (“R7”, “we”, “us” or “our”)
+              handles information when you visit r7esports.in, create or use an account,
+              enter a community tournament, read our articles or contact us.
             </p>
-            <p className="font-medium text-white">
-              By accessing or using our website, you acknowledge this Privacy Policy.
+            <p>
+              R7 Esports is independently operated by an individual. We aim to collect
+              only information that is relevant to running the website, supporting
+              players and organising community activities. This policy should be read
+              together with our <Link to="/terms" className="text-blue-400 hover:underline">Terms &amp; Conditions</Link>.
             </p>
-          </div>
-
-          {/* 1. Information We Collect */}
-          <section className="space-y-5">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              1. Information We Collect
-            </h2>
-            <p>We may collect the following categories of information when you use R7 Esports.</p>
-
-            <div className="space-y-2">
-              <h3 className="text-lg font-bold text-blue-400">A. Discord Account Information</h3>
-              <p>When you sign in using Discord, we receive basic profile information through Discord OAuth2, including:</p>
-              <ul className="list-disc ml-6 space-y-1">
-                <li>Discord User ID</li>
-                <li>Discord username</li>
-                <li>Profile avatar</li>
-              </ul>
-              <p>We use this information to authenticate players, maintain accounts and coordinate tournament participation.</p>
-              <p className="font-bold text-white">We do not collect your Discord password.</p>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-lg font-bold text-blue-400">B. Brawl Stars Player Information</h3>
-              <p>When you link your Brawl Stars account, we may collect publicly available game information through the official Brawl Stars API, including:</p>
-              <ul className="list-disc ml-6 space-y-1">
-                <li>Brawl Stars Player Tag</li>
-                <li>In-game player name</li>
-                <li>Current and highest trophies</li>
-                <li>Linked account information</li>
-                <li>Public battle history and match statistics</li>
-              </ul>
-              <p>This information helps us verify player profiles and calculate tournament scores.</p>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-lg font-bold text-blue-400">C. Tournament Registration Information</h3>
-              <p>When you register for a tournament, we may collect:</p>
-              <ul className="list-disc ml-6 space-y-1">
-                <li>Discord username and ID</li>
-                <li>Player name and avatar</li>
-                <li>Brawl Stars Player Tag</li>
-                <li>Brawl Stars in-game name</li>
-                <li>Team name, where applicable</li>
-                <li>Tournament registration date and time</li>
-              </ul>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-lg font-bold text-blue-400">D. Tournament, Match and Leaderboard Data</h3>
-              <p>To operate our tournaments, we store information such as:</p>
-              <ul className="list-disc ml-6 space-y-1">
-                <li>Tournament registration records</li>
-                <li>Match history and eligible battles</li>
-                <li>Player standings and leaderboard positions</li>
-                <li>Scores and trophy changes</li>
-                <li>Matches played and eligible battle counts</li>
-                <li>Tournament participation records</li>
-              </ul>
-              <p>Some tournament results and leaderboard information may be publicly displayed on our website.</p>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-lg font-bold text-blue-400">E. Contact Information</h3>
-              <p>When you contact us through our Contact Us form, we may collect:</p>
-              <ul className="list-disc ml-6 space-y-1">
-                <li>Email address</li>
-                <li>Subject of your enquiry</li>
-                <li>Message content</li>
-              </ul>
-              <p>This information is used to respond to your questions and support requests.</p>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-lg font-bold text-blue-400">F. Automatically Collected Information</h3>
-              <p>
-                When you visit our website, certain technical information may be collected by our hosting, analytics, advertising or other service providers. This may include browser information, device information, IP address, cookies and website usage data, depending on the services enabled.
-              </p>
-            </div>
           </section>
 
-          {/* 2. How We Use Your Information */}
-          <section className="space-y-3">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              2. How We Use Your Information
-            </h2>
-            <p>R7 Esports uses collected information for the following purposes:</p>
-            <ul className="list-disc ml-6 space-y-1.5">
-              <li>Creating and managing player accounts.</li>
-              <li>Authenticating users through Discord.</li>
-              <li>Verifying linked Brawl Stars player profiles.</li>
-              <li>Managing tournament registrations and team participation.</li>
-              <li>Tracking eligible battles and calculating tournament scores.</li>
-              <li>Maintaining leaderboards and tournament results.</li>
-              <li>Communicating tournament announcements and updates.</li>
-              <li>Responding to contact and support requests.</li>
-              <li>Managing digital prizes and tournament-related activities.</li>
-              <li>Improving website functionality, security and user experience.</li>
-              <li>Displaying and managing advertisements.</li>
-            </ul>
-          </section>
-
-          {/* 3. How We Store Your Information */}
           <section className="space-y-4">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              3. How We Store Your Information
-            </h2>
-            <p>R7 Esports uses third-party infrastructure to operate its website and manage player information.</p>
-
-            <div className="space-y-3">
-              <h3 className="text-lg font-bold text-blue-400">Google Firebase</h3>
-              <p>We use Google Firebase services, including:</p>
-
-              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4 space-y-3">
-                <div>
-                  <h4 className="font-bold text-white mb-1">Firebase Authentication</h4>
-                  <ul className="list-disc ml-6 space-y-1 text-sm">
-                    <li>Manages player authentication through Firebase custom authentication tokens.</li>
-                    <li>Supports administrator authentication.</li>
-                  </ul>
-                </div>
-
-                <div>
-                  <h4 className="font-bold text-white mb-1">Cloud Firestore</h4>
-                  <ul className="list-disc ml-6 space-y-1 text-sm">
-                    <li>Stores player profiles and linked game information.</li>
-                    <li>Maintains tournament registrations.</li>
-                    <li>Stores tournament details, scoring records, battle logs and leaderboards.</li>
-                    <li>Stores article and news content.</li>
-                  </ul>
-                </div>
-              </div>
-
-              <p>
-                Some basic Discord profile information may also be temporarily stored in your browser&apos;s local storage to maintain the client-side session.
-              </p>
-            </div>
-
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">1. Information we may collect</h2>
             <div className="space-y-2">
-              <h3 className="text-lg font-bold text-blue-400">Data Security</h3>
+              <h3 className="font-bold text-blue-400">Account and Discord information</h3>
               <p>
-                We take reasonable measures to protect information stored on our platform. However, no internet-based service or electronic storage system can guarantee complete security.
+                If you sign in using Discord, the sign-in process may provide basic
+                account details such as your Discord user ID, username and avatar.
+                R7 does not ask for or receive your Discord password through this
+                sign-in process. Some profile details may be cached in your browser
+                to support the signed-in experience.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-bold text-blue-400">Brawl Stars profile information</h3>
+              <p>
+                If you link or submit a Brawl Stars player profile for a feature or
+                tournament, we may process your player tag, in-game name and game
+                statistics or battle information made available through the relevant
+                game data service. This can be used for profile checks, tournament
+                eligibility, scoring and leaderboards.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-bold text-blue-400">Tournament and activity information</h3>
+              <p>
+                When you register or take part in an R7 event, we may process your
+                registration details, team information where relevant, submitted player
+                tag, match or battle records, scores, standings and participation history.
+                Tournament standings or player names may be displayed publicly so that
+                participants can follow event results.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-bold text-blue-400">R7 Tokens and reward redemptions</h3>
+              <p>
+                If you earn or redeem R7 Tokens, we may process your token balance,
+                tournament earnings, Discord giveaway or chat-activity awards, related
+                activity records and redemption history. This information is used to
+                maintain accurate balances, verify eligibility, administer rewards,
+                prevent misuse and fulfil in-game reward redemptions.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-bold text-blue-400">Messages sent to us</h3>
+              <p>
+                If you use the Contact Us form, we receive the email address, enquiry
+                category, subject and message that you submit. If a Discord username is
+                available in your signed-in browser session, it may be included with
+                your enquiry to help us identify the relevant account.
+              </p>
+            </div>
+            <div className="space-y-2">
+              <h3 className="font-bold text-blue-400">Technical and usage information</h3>
+              <p>
+                Our hosting, security, analytics, consent-management or advertising
+                providers may collect technical information such as IP address, browser
+                type, device details, cookie identifiers and pages visited. The exact
+                information depends on which services and features are active when you
+                use the website.
               </p>
             </div>
           </section>
 
-          {/* 4. Third-Party Services */}
-          <section className="space-y-4">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              4. Third-Party Services
-            </h2>
-            <p>
-              R7 Esports integrates with third-party services to provide its features and maintain its website. These services may process certain information according to their own privacy policies.
-            </p>
-            <p>Our third-party services include:</p>
-
-            <div className="space-y-4">
-              <div>
-                <h3 className="font-bold text-white">Google Firebase (Google LLC)</h3>
-                <p className="text-sm text-slate-300">Used for player authentication and database hosting through Firebase Authentication and Cloud Firestore.</p>
-              </div>
-              <div>
-                <h3 className="font-bold text-white">Discord (Discord Inc.)</h3>
-                <p className="text-sm text-slate-300">Used for player login through Discord OAuth2 and retrieval of basic Discord profile information.</p>
-              </div>
-              <div>
-                <h3 className="font-bold text-white">Supercell / Brawl Stars API</h3>
-                <p className="text-sm text-slate-300">Used to verify Brawl Stars player tags and retrieve publicly available player statistics and battle information for tournament scoring.</p>
-              </div>
-              <div>
-                <h3 className="font-bold text-white">Vercel</h3>
-                <p className="text-sm text-slate-300">Used for website hosting and serverless API execution.</p>
-              </div>
-              <div>
-                <h3 className="font-bold text-white">Cloudinary</h3>
-                <p className="text-sm text-slate-300">Used to host and deliver tournament banners, article cover images and other website images.</p>
-              </div>
-              <div>
-                <h3 className="font-bold text-white">Formspree</h3>
-                <p className="text-sm text-slate-300">Used to process Contact Us form submissions, including email addresses, subjects and messages.</p>
-              </div>
-              <div>
-                <h3 className="font-bold text-white">Google AdSense and Ezoic</h3>
-                <p className="text-sm text-slate-300">
-                  Our website integrates advertising services, including Google AdSense and Ezoic. These services and their advertising partners may use cookies, identifiers or similar technologies to deliver advertisements, measure performance and personalize advertising where permitted.
-                </p>
-              </div>
-              <div>
-                <h3 className="font-bold text-white">Gatekeeper Consent</h3>
-                <p className="text-sm text-slate-300">Our website uses consent-management technology to help manage applicable advertising and cookie consent preferences.</p>
-              </div>
-            </div>
-
-            <p className="text-sm text-slate-400">
-              We do not control the independent privacy practices of these third-party providers. Users should review their respective privacy policies for further information.
-            </p>
-          </section>
-
-          {/* 5. Cookies and Advertising Technologies */}
           <section className="space-y-3">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              5. Cookies and Advertising Technologies
-            </h2>
-            <p>R7 Esports and its third-party advertising partners may use cookies and similar technologies for:</p>
-            <ul className="list-disc ml-6 space-y-1.5">
-              <li>Website functionality.</li>
-              <li>Remembering user preferences.</li>
-              <li>Measuring website traffic and performance.</li>
-              <li>Delivering and measuring advertisements.</li>
-              <li>Personalizing advertising where permitted.</li>
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">2. How we use information</h2>
+            <p>Information may be used to:</p>
+            <ul className="list-disc pl-6 space-y-1.5">
+              <li>create, authenticate and maintain player accounts;</li>
+              <li>link or verify submitted Brawl Stars player profiles;</li>
+              <li>administer tournament registrations, teams, matches and results;</li>
+              <li>calculate scores, maintain leaderboards and track R7 Token balances and redemptions;</li>
+              <li>respond to questions, reports and support requests;</li>
+              <li>publish relevant tournament information and community updates;</li>
+              <li>maintain website security, troubleshoot issues and improve features;</li>
+              <li>operate consent, analytics and advertising features where enabled; and</li>
+              <li>comply with applicable legal requirements and address disputes or misuse.</li>
             </ul>
-            <p>Users may manage their advertising and cookie preferences through the available consent-management interface and browser settings.</p>
-            <p className="text-sm text-slate-400">Disabling certain cookies may affect some website functionality.</p>
           </section>
 
-          {/* 6. Information Sharing */}
           <section className="space-y-3">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              6. Information Sharing
-            </h2>
-            <p className="font-bold text-white">R7 Esports does not sell users&apos; personal information.</p>
-            <p>We may share or allow access to relevant information with service providers when necessary to:</p>
-            <ul className="list-disc ml-6 space-y-1.5">
-              <li>Operate and maintain our website.</li>
-              <li>Authenticate player accounts.</li>
-              <li>Manage tournament registrations.</li>
-              <li>Process support requests.</li>
-              <li>Provide advertising and website functionality.</li>
-              <li>Meet applicable legal obligations.</li>
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">3. Where information is stored</h2>
+            <p>
+              The website uses Google Firebase services, including Firebase
+              Authentication and Cloud Firestore, for account-related and platform
+              data. Some basic profile information may also be stored in your browser's
+              local storage. Contact form submissions are sent to Formspree for
+              processing. Website hosting and delivery are provided through the
+              platform's hosting provider.
+            </p>
+            <p>
+              These providers may process or store information on systems located in
+              different countries. Their own privacy terms and security practices also
+              apply to the services they provide.
+            </p>
+            <p>
+              We take reasonable steps to protect information, but no website,
+              transmission method or electronic storage system can be guaranteed to be
+              completely secure.
+            </p>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">4. Third-party services</h2>
+            <p>
+              R7 relies on third-party services to provide parts of the website. These
+              may include:
+            </p>
+            <ul className="list-disc pl-6 space-y-2">
+              <li><strong className="text-white">Discord:</strong> account sign-in and community-related features.</li>
+              <li><strong className="text-white">Google Firebase:</strong> authentication and database services.</li>
+              <li><strong className="text-white">Brawl Stars game data services:</strong> player profile or battle information used for relevant features.</li>
+              <li><strong className="text-white">Formspree:</strong> delivery and processing of Contact Us form submissions.</li>
+              <li><strong className="text-white">Vercel:</strong> website hosting and deployment infrastructure.</li>
+              <li><strong className="text-white">Gatekeeper Consent and Ezoic:</strong> consent-management and advertising-related technology loaded by the website.</li>
             </ul>
-            <p>Tournament-related information, including player names, standings and scores, may be publicly displayed as part of tournament operations.</p>
-          </section>
-
-          {/* 7. Data Retention and Deletion */}
-          <section className="space-y-3">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              7. Data Retention and Deletion
-            </h2>
             <p>
-              We retain information for as long as reasonably necessary to provide our services, maintain tournament records, resolve disputes and meet applicable legal obligations.
-            </p>
-            <p>
-              Users may <Link to="/contactus" className="text-blue-400 hover:underline font-medium">contact us</Link> to request access to, correction of or deletion of their personal information.
-            </p>
-            <p>Some information may need to be retained where necessary for legitimate operational, security or legal purposes.</p>
-          </section>
-
-          {/* 8. Children's Privacy */}
-          <section className="space-y-3">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              8. Children&apos;s Privacy
-            </h2>
-            <p>R7 Esports does not knowingly collect personal information from children in violation of applicable privacy laws.</p>
-            <p>Where parental consent is required by applicable law, it must be obtained before collecting or processing the relevant personal information.</p>
-            <p>
-              If you believe a child has provided personal information to us without the required consent, please <Link to="/contactus" className="text-blue-400 hover:underline font-medium">contact us</Link> so that we can review the request.
+              The website's features and providers may change. Third-party providers
+              handle information under their own policies; we do not control their
+              independent practices. Please review their privacy notices where you use
+              their services.
             </p>
           </section>
 
-          {/* 9. Third-Party Websites */}
           <section className="space-y-3">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              9. Third-Party Websites
-            </h2>
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">5. Cookies, local storage and advertising</h2>
             <p>
-              Our website may contain links to external websites, gaming platforms and community services, including Discord and Supercell-related services.
+              Cookies and similar technologies may be used to keep the website working,
+              remember preferences, support sign-in, measure usage, prevent abuse and
+              deliver or measure advertisements. Local storage may be used to retain
+              limited session or profile information in your browser.
             </p>
-            <p>These external platforms operate independently and have their own privacy policies and terms of service.</p>
-            <p>R7 Esports is not responsible for the privacy practices or content of external websites.</p>
+            <p>
+              Advertising and consent-management providers may use cookies, device
+              identifiers or similar technologies subject to their settings and
+              applicable consent requirements. You can manage available consent choices
+              through the consent interface where presented and through your browser
+              settings. Blocking essential storage may affect some website features.
+            </p>
           </section>
 
-          {/* 10. Changes to This Privacy Policy */}
           <section className="space-y-3">
-            <h2 className="text-2xl font-bold text-white border-b border-slate-800 pb-2">
-              10. Changes to This Privacy Policy
-            </h2>
-            <p>We may update this Privacy Policy when our website features, services or data-handling practices change.</p>
-            <p>Any updates will be published on this page with a revised Last Updated date.</p>
-            <p>We encourage users to review this page periodically.</p>
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">6. When information may be shared</h2>
+            <p>
+              We do not sell personal information. We may make relevant information
+              available to service providers that help operate the website, process
+              form submissions, provide authentication, host data, support advertising
+              or protect the platform. We may also disclose information where required
+              by law or where reasonably necessary to protect users, the website or
+              the integrity of an event.
+            </p>
+            <p>
+              Tournament-related details such as player names, team names, scores and
+              standings may be visible to other users or the public as part of running
+              and reporting on an event. Do not submit information you do not want
+              included in a public tournament display.
+            </p>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">7. Data retention and your choices</h2>
+            <p>
+              We keep information for as long as reasonably needed to provide the
+              website, maintain account and tournament records, respond to requests,
+              resolve disputes, protect the platform or meet legal obligations.
+              Retention periods can differ depending on the type of information and
+              the reason it was collected.
+            </p>
+            <p>
+              You may request access to, correction of or deletion of personal
+              information by contacting us through the <Link to="/contactus" className="text-blue-400 hover:underline">Contact Us page</Link>.
+              We may need to verify your request before acting. Some records may need
+              to be retained where permitted or required by law or where they are
+              necessary for legitimate security, event-integrity or dispute purposes.
+            </p>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">8. Children and younger players</h2>
+            <p>
+              R7 tournament participation is intended for people aged 13 or older.
+              Some services or local laws may set a higher minimum age or require
+              parent or guardian involvement. If you are under the age at which you
+              can legally provide consent in your location, ask a parent or guardian
+              to review this policy and assist before you provide personal information.
+            </p>
+            <p>
+              If you believe personal information has been provided to R7 in a way
+              that is not permitted, please contact us so we can review the concern.
+            </p>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">9. Links to other websites</h2>
+            <p>
+              R7 may link to third-party websites, games, platforms or community
+              services. Those services are operated independently and have their own
+              terms and privacy policies. We are not responsible for their content or
+              privacy practices.
+            </p>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="text-xl sm:text-2xl font-bold text-white border-b border-slate-800 pb-2">10. Changes to this policy</h2>
+            <p>
+              We may update this policy when the website, its features, service
+              providers or applicable requirements change. The revised date at the
+              top of this page indicates when the policy was most recently updated.
+              Please check this page from time to time.
+            </p>
+          </section>
+
+          <section className="space-y-3 border-t border-slate-800 pt-6">
+            <h2 className="text-xl sm:text-2xl font-bold text-white">11. Contact</h2>
+            <p>
+              For privacy questions or requests about your information, contact R7
+              through the <Link to="/contactus" className="text-blue-400 hover:underline">Contact Us page</Link>.
+              Please select the most relevant enquiry type and include enough detail
+              for us to identify your request. Do not include passwords or private
+              authentication codes.
+            </p>
           </section>
         </div>
-      </div>
+      </main>
     </div>
   );
 };
