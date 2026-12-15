@@ -18,8 +18,6 @@ const CATEGORIES = [
   'All',
   'Esports News',
   'Brawl Stars',
-  'Tournament News',
-  'Game Updates',
   'Guides & Tips',
   'R7 Announcements'
 ];

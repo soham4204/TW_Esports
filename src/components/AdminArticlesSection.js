@@ -32,8 +32,6 @@ const CLOUDINARY_CLOUD_NAME = "dihawgvdz";
 const DEFAULT_CATEGORIES = [
   'Esports News',
   'Brawl Stars',
-  'Tournament News',
-  'Game Updates',
   'Guides & Tips',
   'R7 Announcements'
 ];
@@ -758,6 +756,9 @@ export default function AdminArticlesSection() {
                   {DEFAULT_CATEGORIES.map(cat => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
+                  {category && !DEFAULT_CATEGORIES.includes(category) && (
+                    <option value={category}>{category}</option>
+                  )}
                 </select>
               </div>
 
