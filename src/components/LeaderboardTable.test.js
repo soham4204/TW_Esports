@@ -154,4 +154,79 @@ describe('LeaderboardTable pagination and Your Score', () => {
     expect(await within(yourScore).findByText('Unranked')).toBeInTheDocument();
     expect(within(yourScore).getByText(/No tournament score recorded yet/i)).toBeInTheDocument();
   });
+
+  test('renders Ranked columns, Your Score tier/W-L, and sorts equal points by Ranked wins descending', async () => {
+    mockCurrentUser = { uid: 'discord:5002' };
+    mockUserDocData = {
+      username: 'alpha_winner',
+      discordId: '5002',
+      brawlStarsTag: '#RNK02'
+    };
+
+    mockTeamsDocs = [
+      { id: 'discord:5001', playerTag: '#RNK01', discordUsername: 'beta_fewer_wins', discordId: '5001' },
+      { id: 'discord:5002', playerTag: '#RNK02', discordUsername: 'alpha_winner', discordId: '5002' },
+      { id: 'discord:5003', playerTag: '#RNK03', discordUsername: 'gamma_bronze', discordId: '5003' }
+    ];
+
+    mockLeaderboardDocs = [
+      {
+        id: '#RNK01',
+        playerTag: '#RNK01',
+        discordUsername: 'beta_fewer_wins',
+        discordId: '5001',
+        currentRankedTier: 'Masters',
+        currentRankedLabel: 'Masters II',
+        rankedWins: 2,
+        rankedLosses: 1,
+        totalScore: 100,
+        matchesPlayed: 3
+      },
+      {
+        id: '#RNK02',
+        playerTag: '#RNK02',
+        discordUsername: 'alpha_winner',
+        discordId: '5002',
+        currentRankedTier: 'Mythic',
+        currentRankedLabel: 'Mythic III',
+        rankedWins: 4,
+        rankedLosses: 2,
+        totalScore: 100,
+        matchesPlayed: 6
+      },
+      {
+        id: '#RNK03',
+        playerTag: '#RNK03',
+        discordUsername: 'gamma_bronze',
+        discordId: '5003',
+        currentRankedTier: 'Bronze',
+        currentRankedLabel: 'Bronze III',
+        rankedWins: 5,
+        rankedLosses: 1,
+        totalScore: 0,
+        matchesPlayed: 6
+      }
+    ];
+
+    render(<LeaderboardTable tournamentId="t-ranked" tournamentCategory="ranked" currentPlayerTag="#RNK02" />);
+
+    const tableRegion = screen.getByRole('region', { name: /Tournament leaderboard table/i });
+    expect(within(tableRegion).getByText('Current Tier')).toBeInTheDocument();
+    expect(within(tableRegion).getByText('Wins')).toBeInTheDocument();
+    expect(within(tableRegion).getByText('Losses')).toBeInTheDocument();
+    expect(within(tableRegion).queryByText('Trophies +')).not.toBeInTheDocument();
+
+    // Tiebreaker: 100 pts with 4 wins ranks #1 ahead of 100 pts with 2 wins (#2)
+    const rows = within(tableRegion).getAllByRole('row').slice(1);
+    expect(within(rows[0]).getByText('alpha_winner')).toBeInTheDocument();
+    expect(within(rows[0]).getByText('Mythic III')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('beta_fewer_wins')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('gamma_bronze')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('0')).toBeInTheDocument();
+
+    const yourScore = screen.getByRole('region', { name: /Your Tournament Score/i });
+    expect(await within(yourScore).findByText('Mythic III')).toBeInTheDocument();
+    expect(within(yourScore).getByText('4W')).toBeInTheDocument();
+    expect(within(yourScore).getByText('2L')).toBeInTheDocument();
+  });
 });

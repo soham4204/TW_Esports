@@ -21,6 +21,7 @@ import LeaderboardTable from '../components/LeaderboardTable';
 import LoginModal from '../components/LoginModal';
 import LinkBrawlStarsModal from '../components/LinkBrawlStarsModal';
 import axios from 'axios';
+import { RANKED_TIERS, getRankedTierBadgeClass } from '../utils/rankedScoring';
 
 function parseDate(val) {
   if (!val) return null;
@@ -687,6 +688,73 @@ const TournamentOverview = () => {
                 {myMatches.map((m, idx) => {
                   const isExcluded = m.isExcluded || (m.gameMode || m.mode || '').toLowerCase().includes('duel');
                   const pts = m.pointsAwarded !== undefined ? m.pointsAwarded : (m.score || 0);
+                  const isRankedMatch = isRanked || Boolean(m.rankBeforeMatch || m.matchResult);
+
+                  if (isRankedMatch) {
+                    const resLabel = m.matchResult || ((m.result || '').toLowerCase() === 'victory' ? 'Win' : (m.result || '').toLowerCase() === 'defeat' ? 'Loss' : (m.result || 'Match'));
+                    const isWin = resLabel.toLowerCase() === 'win' || resLabel.toLowerCase() === 'victory';
+                    const isLoss = resLabel.toLowerCase() === 'loss' || resLabel.toLowerCase() === 'defeat';
+                    const rankBefore = m.rankBeforeLabel || m.rankBeforeMatch || 'Ranked';
+
+                    return (
+                      <div key={m.id || idx} className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-800/30 transition text-sm ${isExcluded ? 'bg-red-950/10 opacity-75' : ''}`}>
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {isExcluded ? (
+                              <span className="text-xs px-2 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30 font-bold">
+                                Excluded: {m.exclusionReason || 'Not eligible'} (0 pts)
+                              </span>
+                            ) : (
+                              <span className={`text-xs px-2.5 py-0.5 rounded font-bold border ${
+                                isWin
+                                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                  : isLoss
+                                    ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                                    : 'bg-slate-800 text-slate-300 border-slate-700'
+                              }`}>
+                                {resLabel}
+                              </span>
+                            )}
+                            <span className={`text-xs px-2.5 py-0.5 rounded-full font-bold border ${getRankedTierBadgeClass(rankBefore)}`}>
+                              Rank Before: {rankBefore}
+                            </span>
+                            {m.brawlerName && (
+                              <span className="font-bold text-white text-sm">
+                                {m.brawlerName}
+                              </span>
+                            )}
+                            <span className="text-xs px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 capitalize">
+                              {m.gameMode || m.mode || 'Ranked'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-3 mt-1.5 text-xs text-slate-400 flex-wrap">
+                            <span className="font-mono">Match Time: {m.matchTimestamp ? new Date(m.matchTimestamp).toLocaleString() : m.battleTime}</span>
+                            {m.source === 'admin_manual' && (
+                              <span className="text-[11px] px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/20">
+                                Admin Recorded
+                              </span>
+                            )}
+                            {m.note && (
+                              <span className="text-slate-400 italic">{m.note}</span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-right sm:self-center shrink-0">
+                          {isExcluded ? (
+                            <span className="text-base font-black font-mono text-slate-500">0 pts</span>
+                          ) : (
+                            <>
+                              <span className={`text-lg font-black font-mono ${pts > 0 ? 'text-emerald-400' : 'text-slate-400'}`}>
+                                {pts > 0 ? `+${pts}` : pts}
+                              </span>
+                              <span className="text-xs text-slate-500 ml-1">pts</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
                   const isGain = (m.trophyChange || 0) > 0;
                   const isLoss = (m.trophyChange || 0) < 0;
 
@@ -758,86 +826,131 @@ const TournamentOverview = () => {
 
         {/* SCORING RULES & GUIDELINES */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-lg font-black flex items-center gap-2 text-yellow-400">
-                <Flame size={20} /> Brawl Stars Trophy Scoring System
-              </h3>
-              <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 font-bold border border-blue-500/30">
-                Brawler Trophies
-              </span>
-            </div>
+          {isRanked ? (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-black flex items-center gap-2 text-purple-400">
+                  <Swords size={20} /> Ranked Tournament Scoring System
+                </h3>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-bold border border-purple-500/30">
+                  Ranked Wins
+                </span>
+              </div>
 
-            <p className="text-xs text-slate-400 mb-4 leading-relaxed">
-              Points are awarded based on trophies gained or lost by the specific brawler used in each match. Matches crossing bracket boundaries are calculated separately per range.
-            </p>
+              <p className="text-xs text-slate-400 mb-4 leading-relaxed">
+                Points are awarded for every Ranked match won based on your Ranked tier before the match starts. Promoting to a higher rank increases points earned on subsequent wins.
+              </p>
 
-            <div className="grid grid-cols-2 gap-2 text-xs font-mono mb-4">
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-400">Below 800</span>
-                <strong className="text-slate-500">0 pts / trophy</strong>
+              <div className="grid grid-cols-2 gap-2 text-xs font-mono mb-4">
+                {RANKED_TIERS.map((t) => (
+                  <div key={t.tier} className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex items-center justify-between">
+                    <span className={t.pointsPerWin === 0 ? 'text-slate-400' : 'text-slate-200 font-bold'}>
+                      {t.tier}
+                    </span>
+                    <strong className={t.pointsPerWin === 0 ? 'text-slate-500' : 'text-yellow-400'}>
+                      {t.pointsPerWin} pts / win
+                    </strong>
+                  </div>
+                ))}
               </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">800–999</span>
-                <strong className="text-yellow-400">1 pt / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">1000–1199</span>
-                <strong className="text-yellow-400">1.5 pts / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">1200–1399</span>
-                <strong className="text-yellow-400">2 pts / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">1400–1599</span>
-                <strong className="text-yellow-400">3.5 pts / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">1600–1799</span>
-                <strong className="text-yellow-400">5 pts / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">1800–1999</span>
-                <strong className="text-yellow-400">8 pts / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">2000–2199</span>
-                <strong className="text-yellow-400">14 pts / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">2200–2399</span>
-                <strong className="text-yellow-400">20 pts / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">2400–2599</span>
-                <strong className="text-yellow-400">28 pts / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-slate-300">2600–2799</span>
-                <strong className="text-yellow-400">36 pts / trophy</strong>
-              </div>
-              <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
-                <span className="text-amber-400 font-bold">2800 and above</span>
-                <strong className="text-amber-400 font-bold">48 pts / trophy</strong>
+
+              <div className="space-y-2 text-xs text-slate-400 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
+                <p className="flex items-start gap-1.5">
+                  <span className="text-emerald-400 font-bold">Total Score:</span>
+                  <span>Sum of points earned from all eligible Ranked match wins.</span>
+                </p>
+                <p className="flex items-start gap-1.5">
+                  <span className="text-rose-400 font-bold">Losses:</span>
+                  <span>A loss awards <strong>0 points</strong>. Points are never deducted for losses.</span>
+                </p>
+                <p className="flex items-start gap-1.5">
+                  <span className="text-blue-400 font-bold">Eligibility & Tiebreaker:</span>
+                  <span>Only Ranked matches count (Bronze wins = 0 pts). Ties break by total Ranked wins.</span>
+                </p>
               </div>
             </div>
+          ) : (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-black flex items-center gap-2 text-yellow-400">
+                  <Flame size={20} /> Brawl Stars Trophy Scoring System
+                </h3>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-blue-500/20 text-blue-400 font-bold border border-blue-500/30">
+                  Brawler Trophies
+                </span>
+              </div>
 
-            <div className="space-y-2 text-xs text-slate-400 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
-              <p className="flex items-start gap-1.5">
-                <span className="text-rose-400 font-bold">🔻 Trophy Loss:</span>
-                <span>Fixed penalty of <strong>-1 tournament point</strong> per trophy lost regardless of bracket.</span>
+              <p className="text-xs text-slate-400 mb-4 leading-relaxed">
+                Points are awarded based on trophies gained or lost by the specific brawler used in each match. Matches crossing bracket boundaries are calculated separately per range.
               </p>
-              <p className="flex items-start gap-1.5">
-                <span className="text-blue-400 font-bold">⚖️ Split Ranges:</span>
-                <span>If a match crosses brackets (e.g. 990 to 1010), points are calculated proportionally for each segment (10×1 + 10×1.5 = 25 pts).</span>
-              </p>
-              <p className="flex items-start gap-1.5">
-                <span className="text-red-400 font-bold">🚫 Mode Restrictions:</span>
-                <span><strong>Duels mode does NOT count.</strong> Solo/Duo Showdown, Brawl Ball, Gem Grab, Knockout, Heist, Hot Zone, Bounty qualify. Non-trophy & friendly matches are excluded.</span>
-              </p>
+
+              <div className="grid grid-cols-2 gap-2 text-xs font-mono mb-4">
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-400">Below 800</span>
+                  <strong className="text-slate-500">0 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">800–999</span>
+                  <strong className="text-yellow-400">1 pt / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">1000–1199</span>
+                  <strong className="text-yellow-400">1.5 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">1200–1399</span>
+                  <strong className="text-yellow-400">2 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">1400–1599</span>
+                  <strong className="text-yellow-400">3.5 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">1600–1799</span>
+                  <strong className="text-yellow-400">5 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">1800–1999</span>
+                  <strong className="text-yellow-400">8 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">2000–2199</span>
+                  <strong className="text-yellow-400">14 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">2200–2399</span>
+                  <strong className="text-yellow-400">20 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">2400–2599</span>
+                  <strong className="text-yellow-400">28 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-slate-300">2600–2799</span>
+                  <strong className="text-yellow-400">36 pts / trophy</strong>
+                </div>
+                <div className="bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex justify-between">
+                  <span className="text-amber-400 font-bold">2800 and above</span>
+                  <strong className="text-amber-400 font-bold">48 pts / trophy</strong>
+                </div>
+              </div>
+
+              <div className="space-y-2 text-xs text-slate-400 bg-slate-950/80 p-3.5 rounded-xl border border-slate-800">
+                <p className="flex items-start gap-1.5">
+                  <span className="text-rose-400 font-bold">🔻 Trophy Loss:</span>
+                  <span>Fixed penalty of <strong>-1 tournament point</strong> per trophy lost regardless of bracket.</span>
+                </p>
+                <p className="flex items-start gap-1.5">
+                  <span className="text-blue-400 font-bold">⚖️ Split Ranges:</span>
+                  <span>If a match crosses brackets (e.g. 990 to 1010), points are calculated proportionally for each segment (10×1 + 10×1.5 = 25 pts).</span>
+                </p>
+                <p className="flex items-start gap-1.5">
+                  <span className="text-red-400 font-bold">🚫 Mode Restrictions:</span>
+                  <span><strong>Duels mode does NOT count.</strong> Solo/Duo Showdown, Brawl Ball, Gem Grab, Knockout, Heist, Hot Zone, Bounty qualify. Non-trophy & friendly matches are excluded.</span>
+                </p>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl flex flex-col justify-between">
             <div>

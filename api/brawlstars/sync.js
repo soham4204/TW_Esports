@@ -1,5 +1,13 @@
 const admin = require('firebase-admin');
 const axios = require('axios');
+const {
+  rankIndexToInfo,
+  normalizeRankedTier,
+  calculateRankedPoints,
+  isCompletedRankedBattle,
+  resolvePlayerIdentity,
+  recalculateRankedLeaderboardForPlayer
+} = require('../../lib/rankedScoring');
 
 if (!admin.apps.length) {
   let adminConfig = {};
@@ -350,6 +358,138 @@ async function syncPlayerTrophies(db, tournamentId, cleanTag, tourney, teamsMap)
   };
 }
 
+// Single player sync logic for Ranked tournaments
+async function syncPlayerRanked(db, tournamentId, cleanTag, tourney, teamsMap) {
+  const formattedTag = '#' + cleanTag;
+  const tourneyStart = tourney.startsAt ? new Date(tourney.startsAt.toDate ? tourney.startsAt.toDate() : tourney.startsAt) : null;
+  const tourneyEnd = tourney.endsAt ? new Date(tourney.endsAt.toDate ? tourney.endsAt.toDate() : tourney.endsAt) : null;
+
+  const regDoc = teamsMap[cleanTag] || null;
+  const playerRegTime = regDoc?.registeredAt
+    ? (regDoc.registeredAt.toDate ? regDoc.registeredAt.toDate() : new Date(regDoc.registeredAt))
+    : null;
+
+  const identity = await resolvePlayerIdentity(db, tournamentId, cleanTag, teamsMap);
+
+  const [profileRes, battlelogRes] = await Promise.all([
+    axios.get(`${PROXY_URL}/players/%23${cleanTag}`, {
+      headers: { Authorization: `Bearer ${API_KEY}` }
+    }).catch(() => null),
+    axios.get(`${PROXY_URL}/players/%23${cleanTag}/battlelog`, {
+      headers: { Authorization: `Bearer ${API_KEY}` }
+    })
+  ]);
+
+  const profileData = profileRes?.data || null;
+  const battles = battlelogRes?.data?.items || [];
+
+  let newlyAddedPoints = 0;
+  let newWins = 0;
+  let newLosses = 0;
+  let newEligibleMatches = 0;
+
+  const batch = db.batch();
+  const battleLogsRef = db.collection('tournaments').doc(tournamentId).collection('battle_logs');
+
+  for (const b of battles) {
+    const bTimeStr = b.battleTime;
+    if (!bTimeStr) continue;
+
+    const bDate = parseBattleTime(bTimeStr);
+    if (tourneyStart && bDate < tourneyStart) continue;
+    if (tourneyEnd && bDate > tourneyEnd) continue;
+    if (playerRegTime && bDate < playerRegTime) continue;
+
+    if (!isCompletedRankedBattle(b)) continue;
+
+    const docId = `${cleanTag}_${bTimeStr}`;
+    const docSnap = await battleLogsRef.doc(docId).get();
+    if (docSnap.exists) continue;
+
+    const info = extractPlayerBattleInfo(b, cleanTag);
+    if (!info.player || !info.brawler) continue;
+
+    // In Supercell soloRanked/teamRanked battle logs, brawler.trophies stores Ranked rank index (1..22+)
+    const rankBeforeInput = (info.startTrophies && info.startTrophies >= 1)
+      ? info.startTrophies
+      : (profileData?.rankedRank >= 1 ? profileData.rankedRank : null);
+    if (!rankBeforeInput) continue;
+
+    const calc = calculateRankedPoints(rankBeforeInput, info.result);
+    if (!calc.valid) continue;
+
+    batch.set(battleLogsRef.doc(docId), {
+      playerId: identity.playerId,
+      playerTag: formattedTag,
+      cleanTag,
+      brawlerId: info.brawlerId,
+      brawlerName: info.brawlerName,
+      gameMode: info.mode || 'ranked',
+      battleType: info.battleType || 'soloRanked',
+      battleTime: bTimeStr,
+      matchTimestamp: bDate.toISOString(),
+      battleDate: bDate,
+      matchResult: calc.matchResult,
+      result: calc.result,
+      rankBeforeMatch: calc.rankBeforeMatch,
+      rankBeforeLabel: calc.rankBeforeLabel,
+      rankIndexBefore: calc.rankIndexBefore,
+      pointsAwarded: calc.pointsAwarded,
+      score: calc.pointsAwarded,
+      isExcluded: false,
+      exclusionReason: null,
+      source: 'brawlstars_api',
+      recordedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+
+    newlyAddedPoints += calc.pointsAwarded;
+    if (calc.isWin) newWins += 1;
+    else if (calc.isLoss) newLosses += 1;
+    newEligibleMatches += 1;
+  }
+
+  if (newEligibleMatches > 0) {
+    await batch.commit();
+  }
+
+  let rankUpdate = null;
+  if (profileData && (profileData.rankedRank || profileData.rankedRankName)) {
+    const parsed = normalizeRankedTier(profileData.rankedRankName) || rankIndexToInfo(profileData.rankedRank);
+    if (parsed) {
+      rankUpdate = {
+        tier: parsed.tier,
+        label: parsed.label,
+        rankIndex: profileData.rankedRank || parsed.rankIndex,
+        rankedElo: profileData.rankedElo ?? null,
+        rankVerified: true,
+        rankVerifiedAt: new Date().toISOString()
+      };
+    }
+  }
+
+  const lbData = await recalculateRankedLeaderboardForPlayer(db, admin, tournamentId, cleanTag, {
+    teamsMap,
+    rankUpdate
+  });
+
+  return {
+    playerTag: formattedTag,
+    cleanTag,
+    category: 'ranked',
+    newMatchesFound: newEligibleMatches,
+    pointsAdded: newlyAddedPoints,
+    rankedWinsAdded: newWins,
+    rankedLossesAdded: newLosses,
+    totalScore: lbData.totalScore || 0,
+    rankedWins: lbData.rankedWins || 0,
+    rankedLosses: lbData.rankedLosses || 0,
+    currentRankedTier: lbData.currentRankedTier || null,
+    currentRankedLabel: lbData.currentRankedLabel || null,
+    eligibleBattlesCount: lbData.eligibleBattlesCount || lbData.matchesPlayed || 0,
+    matchesPlayed: lbData.matchesPlayed || 0
+  };
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Credentials', true);
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -386,13 +526,15 @@ module.exports = async (req, res) => {
       }
     });
 
+    const syncFn = tourney.category === 'ranked' ? syncPlayerRanked : syncPlayerTrophies;
+
     // 3. If syncAll: iterate through all registered players in the tournament
     if (syncAll) {
       const results = [];
       const tags = Object.keys(teamsMap);
       for (const cTag of tags) {
         try {
-          const r = await syncPlayerTrophies(db, tournamentId, cTag, tourney, teamsMap);
+          const r = await syncFn(db, tournamentId, cTag, tourney, teamsMap);
           results.push(r);
         } catch (err) {
           console.error(`Error syncing ${cTag}:`, err.message);
@@ -413,7 +555,7 @@ module.exports = async (req, res) => {
     }
 
     const cleanTag = playerTag.trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
-    const result = await syncPlayerTrophies(db, tournamentId, cleanTag, tourney, teamsMap);
+    const result = await syncFn(db, tournamentId, cleanTag, tourney, teamsMap);
 
     return res.status(200).json({
       success: true,

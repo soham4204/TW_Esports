@@ -3,6 +3,7 @@ import { auth, db } from '../firebase-config';
 import { Trophy, RefreshCw, Swords, ChevronLeft, ChevronRight, User, LogIn } from 'lucide-react';
 import axios from 'axios';
 import LoginModal from './LoginModal';
+import { getRankedTierBadgeClass } from '../utils/rankedScoring';
 
 const PLAYERS_PER_PAGE = 10;
 
@@ -148,6 +149,11 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         totalScore: 0,
         totalTrophiesGained: 0,
         totalTrophiesLost: 0,
+        rankedWins: 0,
+        rankedLosses: 0,
+        currentRankedTier: null,
+        currentRankedLabel: null,
+        rankVerified: false,
         eligibleBattlesCount: 0,
         matchesPlayed: 0,
         registeredAt: team.registeredAt || null
@@ -172,6 +178,11 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         totalScore: 0,
         totalTrophiesGained: 0,
         totalTrophiesLost: 0,
+        rankedWins: 0,
+        rankedLosses: 0,
+        currentRankedTier: null,
+        currentRankedLabel: null,
+        rankVerified: false,
         eligibleBattlesCount: 0,
         matchesPlayed: 0,
         registeredAt: null
@@ -200,21 +211,30 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         totalScore: isNaN(score) ? 0 : score,
         totalTrophiesGained: Number(entry.totalTrophiesGained) || 0,
         totalTrophiesLost: Number(entry.totalTrophiesLost) || 0,
+        rankedWins: Number(entry.rankedWins) || 0,
+        rankedLosses: Number(entry.rankedLosses) || 0,
+        currentRankedTier: entry.currentRankedTier || existing.currentRankedTier || null,
+        currentRankedLabel: entry.currentRankedLabel || existing.currentRankedLabel || null,
+        rankVerified: Boolean(entry.rankVerified ?? existing.rankVerified),
         eligibleBattlesCount: Number(entry.eligibleBattlesCount) || (isNaN(matches) ? 0 : matches),
         matchesPlayed: isNaN(matches) ? 0 : matches,
         lastSyncedAt: entry.lastSyncedAt || existing.lastSyncedAt || null
       });
     });
 
-    // 3. Sort by totalScore desc, then matchesPlayed desc, then cleanTag asc
+    // 3. Sort by totalScore desc; for Ranked break ties by rankedWins desc, then matchesPlayed desc
+    const isRankedCategory = tournamentCategory === 'ranked';
     const sorted = Array.from(playerMap.values()).sort((a, b) => {
       if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+      if (isRankedCategory && (b.rankedWins || 0) !== (a.rankedWins || 0)) {
+        return (b.rankedWins || 0) - (a.rankedWins || 0);
+      }
       if (b.matchesPlayed !== a.matchesPlayed) return b.matchesPlayed - a.matchesPlayed;
       return (a.cleanTag || '').localeCompare(b.cleanTag || '');
     });
 
     setLeaderboard(sorted);
-  }, [rawTeams, rawScores]);
+  }, [rawTeams, rawScores, tournamentCategory]);
 
   // Backfill missing Discord usernames from registered `users` profiles by brawlStarsTag
   useEffect(() => {
@@ -390,6 +410,11 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
             <p className="text-[11px] uppercase font-bold text-slate-400 tracking-wider">2nd Place</p>
             <p className="text-base font-black text-white truncate mt-1">{getPlayerDisplayName(top2)}</p>
             <p className="text-xs font-mono text-slate-400">{top2?.playerTag}</p>
+            {isRanked && (top2?.currentRankedLabel || top2?.currentRankedTier) && (
+              <span className={`inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full border ${getRankedTierBadgeClass(top2.currentRankedLabel || top2.currentRankedTier)}`}>
+                {top2.currentRankedLabel || top2.currentRankedTier}
+              </span>
+            )}
             <div className="mt-3 bg-slate-950 py-2 px-3 rounded-xl border border-slate-800">
               <span className="text-xl font-black font-mono text-slate-200">{(top2?.totalScore || 0).toLocaleString()}</span>
               <span className="text-xs text-slate-400 ml-1">pts</span>
@@ -404,6 +429,11 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
             <p className="text-[11px] uppercase font-black text-yellow-400 tracking-widest">1st Champion</p>
             <p className="text-lg font-black text-white truncate mt-1">{getPlayerDisplayName(top1)}</p>
             <p className="text-xs font-mono text-yellow-400/80">{top1?.playerTag}</p>
+            {isRanked && (top1?.currentRankedLabel || top1?.currentRankedTier) && (
+              <span className={`inline-block mt-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${getRankedTierBadgeClass(top1.currentRankedLabel || top1.currentRankedTier)}`}>
+                {top1.currentRankedLabel || top1.currentRankedTier}
+              </span>
+            )}
             <div className="mt-3 bg-slate-950 py-2.5 px-3 rounded-xl border border-yellow-500/30">
               <span className="text-2xl font-black font-mono text-yellow-400">{(top1?.totalScore || 0).toLocaleString()}</span>
               <span className="text-xs text-yellow-500 ml-1 font-bold">pts</span>
@@ -418,6 +448,11 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
             <p className="text-[11px] uppercase font-bold text-amber-500 tracking-wider">3rd Place</p>
             <p className="text-base font-black text-white truncate mt-1">{getPlayerDisplayName(top3)}</p>
             <p className="text-xs font-mono text-slate-400">{top3?.playerTag}</p>
+            {isRanked && (top3?.currentRankedLabel || top3?.currentRankedTier) && (
+              <span className={`inline-block mt-1.5 text-[10px] font-bold px-2 py-0.5 rounded-full border ${getRankedTierBadgeClass(top3.currentRankedLabel || top3.currentRankedTier)}`}>
+                {top3.currentRankedLabel || top3.currentRankedTier}
+              </span>
+            )}
             <div className="mt-3 bg-slate-950 py-2 px-3 rounded-xl border border-slate-800">
               <span className="text-xl font-black font-mono text-amber-500">{(top3?.totalScore || 0).toLocaleString()}</span>
               <span className="text-xs text-slate-400 ml-1">pts</span>
@@ -492,6 +527,25 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
                     <span className="text-[11px] text-yellow-500/80 ml-1">pts</span>
                   </span>
                 </div>
+
+                {isRanked && (
+                  <>
+                    <div className="bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2 text-center">
+                      <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Ranked Tier</span>
+                      <span className={`inline-block mt-0.5 text-xs font-bold px-2 py-0.5 rounded-full border ${getRankedTierBadgeClass(myEntry?.currentRankedLabel || myEntry?.currentRankedTier)}`}>
+                        {myEntry?.currentRankedLabel || myEntry?.currentRankedTier || 'Unverified'}
+                      </span>
+                    </div>
+                    <div className="bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2 text-center">
+                      <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">W / L</span>
+                      <span className="text-sm font-black font-mono">
+                        <span className="text-emerald-400">{myEntry?.rankedWins || 0}W</span>
+                        <span className="text-slate-600 mx-1">/</span>
+                        <span className="text-rose-400">{myEntry?.rankedLosses || 0}L</span>
+                      </span>
+                    </div>
+                  </>
+                )}
 
                 {myPage && myPage !== safePage && (
                   <button
@@ -575,9 +629,19 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
                   <tr>
                     <th scope="col" className="py-3 px-4 text-center w-16">Rank</th>
                     <th scope="col" className="py-3 px-4">Player</th>
-                    <th scope="col" className="py-3 px-4 text-center text-emerald-400">Trophies +</th>
-                    <th scope="col" className="py-3 px-4 text-center text-rose-400">Trophies -</th>
-                    <th scope="col" className="py-3 px-4 text-center">Eligible Battles</th>
+                    {isRanked ? (
+                      <>
+                        <th scope="col" className="py-3 px-4 text-center text-purple-300">Current Tier</th>
+                        <th scope="col" className="py-3 px-4 text-center text-emerald-400">Wins</th>
+                        <th scope="col" className="py-3 px-4 text-center text-rose-400">Losses</th>
+                      </>
+                    ) : (
+                      <>
+                        <th scope="col" className="py-3 px-4 text-center text-emerald-400">Trophies +</th>
+                        <th scope="col" className="py-3 px-4 text-center text-rose-400">Trophies -</th>
+                        <th scope="col" className="py-3 px-4 text-center">Eligible Battles</th>
+                      </>
+                    )}
                     <th scope="col" className="py-3 px-4 text-right">Total Points</th>
                   </tr>
                 </thead>
@@ -585,6 +649,7 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
                   {paginatedLeaderboard.map((row, index) => {
                     const rank = startIndex + index + 1;
                     const isMe = cleanCurrentTag && row.cleanTag === cleanCurrentTag;
+                    const rankDisplay = row.currentRankedLabel || row.currentRankedTier;
 
                     return (
                       <tr
@@ -623,15 +688,33 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
                             {row.playerTag}
                           </div>
                         </td>
-                        <td className="py-4 px-4 text-center font-mono font-bold text-emerald-400">
-                          +{row.totalTrophiesGained || 0}
-                        </td>
-                        <td className="py-4 px-4 text-center font-mono font-bold text-rose-400">
-                          -{row.totalTrophiesLost || 0}
-                        </td>
-                        <td className="py-4 px-4 text-center font-mono text-slate-300">
-                          {row.eligibleBattlesCount || row.matchesPlayed || 0}
-                        </td>
+                        {isRanked ? (
+                          <>
+                            <td className="py-4 px-4 text-center">
+                              <span className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full border ${getRankedTierBadgeClass(rankDisplay)}`}>
+                                {rankDisplay || 'Unverified'}
+                              </span>
+                            </td>
+                            <td className="py-4 px-4 text-center font-mono font-bold text-emerald-400">
+                              {row.rankedWins || 0}
+                            </td>
+                            <td className="py-4 px-4 text-center font-mono font-bold text-rose-400">
+                              {row.rankedLosses || 0}
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="py-4 px-4 text-center font-mono font-bold text-emerald-400">
+                              +{row.totalTrophiesGained || 0}
+                            </td>
+                            <td className="py-4 px-4 text-center font-mono font-bold text-rose-400">
+                              -{row.totalTrophiesLost || 0}
+                            </td>
+                            <td className="py-4 px-4 text-center font-mono text-slate-300">
+                              {row.eligibleBattlesCount || row.matchesPlayed || 0}
+                            </td>
+                          </>
+                        )}
                         <td className="py-4 px-4 text-right">
                           <span className="text-lg font-black font-mono text-yellow-500">
                             {(row.totalScore || 0).toLocaleString()}
