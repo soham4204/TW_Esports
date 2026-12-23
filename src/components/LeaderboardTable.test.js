@@ -261,4 +261,31 @@ describe('LeaderboardTable pagination and Your Score', () => {
     expect(within(tableRegion).getByText('#REAL01')).toBeInTheDocument();
     expect(within(tableRegion).queryByText('#OLD000')).not.toBeInTheDocument();
   });
+
+  test('displays all registered players even when two registrations share the same Brawl Stars tag', () => {
+    mockTeamsDocs = [
+      { id: 'discord:7001', playerTag: '#SHARED1', discordUsername: 'player_one', discordId: '7001' },
+      { id: 'discord:7002', playerTag: '#SHARED1', discordUsername: 'player_two', discordId: '7002' }
+    ];
+    mockLeaderboardDocs = [
+      {
+        id: '#SHARED1',
+        playerId: 'discord:7001',
+        playerTag: '#SHARED1',
+        discordUsername: 'player_one',
+        discordId: '7001',
+        currentRankedLabel: 'Legendary II',
+        rankedWins: 1,
+        rankedLosses: 0,
+        totalScore: 38,
+        matchesPlayed: 1
+      }
+    ];
+
+    render(<LeaderboardTable tournamentId="t-shared" tournamentCategory="ranked" currentPlayerTag="" />);
+    expect(screen.getByText('2 Players')).toBeInTheDocument();
+    const tableRegion = screen.getByRole('region', { name: /Tournament leaderboard table/i });
+    expect(within(tableRegion).getByText('player_one')).toBeInTheDocument();
+    expect(within(tableRegion).getByText('player_two')).toBeInTheDocument();
+  });
 });

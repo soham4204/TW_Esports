@@ -584,6 +584,7 @@ const AdminDashboard = () => {
 
             const isRankedTourney = tourneySnap.exists && tourneySnap.data()?.category === 'ranked';
             const playerMap = new Map();
+            const keysByTag = new Map();
 
             // 1. First populate with all registered teams (ensures every player exists with 0 pts)
             teamsSnapshot.docs.forEach(doc => {
@@ -591,8 +592,9 @@ const AdminDashboard = () => {
                 const rawTag = data.playerTag || data.player1Id || '';
                 const cleanTag = rawTag.toUpperCase().replace(/[^0-9A-Z]/g, '');
                 if (!cleanTag) return;
-                playerMap.set(cleanTag, {
-                    id: doc.id,
+                const entryKey = doc.id || cleanTag;
+                playerMap.set(entryKey, {
+                    id: entryKey,
                     cleanTag,
                     playerTag: '#' + cleanTag,
                     discordUsername: data.discordUsername || null,
@@ -611,6 +613,9 @@ const AdminDashboard = () => {
                     eligibleBattlesCount: 0,
                     matchesPlayed: 0
                 });
+                const list = keysByTag.get(cleanTag) || [];
+                list.push(entryKey);
+                keysByTag.set(cleanTag, list);
             });
 
             // 2. Overlay scores from leaderboard
@@ -621,15 +626,27 @@ const AdminDashboard = () => {
                 if (!cleanTag) return;
                 const score = typeof data.totalScore === 'number' ? data.totalScore : parseInt(data.totalScore || 0, 10);
                 const matches = typeof data.matchesPlayed === 'number' ? data.matchesPlayed : parseInt(data.matchesPlayed || 0, 10);
+                const matchingKeys = keysByTag.get(cleanTag) || [];
                 if (
                     teamsSnapshot.size > 0 &&
-                    !playerMap.has(cleanTag) &&
+                    matchingKeys.length === 0 &&
                     (isNaN(score) || score === 0) &&
                     (isNaN(matches) || matches === 0)
                 ) {
                     return;
                 }
-                const existing = playerMap.get(cleanTag) || {
+                let targetKey = cleanTag;
+                if (matchingKeys.length > 0) {
+                    targetKey = matchingKeys.find((k) => {
+                        const item = playerMap.get(k);
+                        if (!item) return false;
+                        if (data.playerId && item.id === data.playerId) return true;
+                        if (data.discordId && item.discordId === data.discordId) return true;
+                        if (data.discordUsername && item.discordUsername === data.discordUsername) return true;
+                        return false;
+                    }) || matchingKeys[0];
+                }
+                const existing = playerMap.get(targetKey) || {
                     id: doc.id,
                     cleanTag,
                     playerTag: '#' + cleanTag,
@@ -641,17 +658,18 @@ const AdminDashboard = () => {
                     rankVerified: false,
                     matchesPlayed: 0
                 };
-                const discordName = (data.discordUsername && !data.discordUsername.startsWith('#'))
-                    ? data.discordUsername
-                    : existing.discordUsername;
+                const discordName = (existing.discordUsername && !existing.discordUsername.startsWith('#'))
+                    ? existing.discordUsername
+                    : (data.discordUsername && !data.discordUsername.startsWith('#') ? data.discordUsername : null);
 
-                playerMap.set(cleanTag, {
+                playerMap.set(targetKey, {
                     ...existing,
                     ...data,
+                    id: existing.id,
                     cleanTag,
                     playerTag: '#' + cleanTag,
                     discordUsername: discordName,
-                    discordId: data.discordId || existing.discordId,
+                    discordId: existing.discordId || data.discordId,
                     totalScore: isNaN(score) ? 0 : score,
                     totalTrophiesGained: Number(data.totalTrophiesGained) || 0,
                     totalTrophiesLost: Number(data.totalTrophiesLost) || 0,
@@ -666,12 +684,13 @@ const AdminDashboard = () => {
             });
 
             // 3. Backfill any remaining missing Discord usernames from `users` collection
-            const missingTags = [];
-            playerMap.forEach((p, cTag) => {
-                if (!p.discordUsername || String(p.discordUsername).startsWith('#')) {
-                    missingTags.push(cTag);
+            const missingTagsSet = new Set();
+            playerMap.forEach((p) => {
+                if ((!p.discordUsername || String(p.discordUsername).startsWith('#')) && p.cleanTag) {
+                    missingTagsSet.add(p.cleanTag);
                 }
             });
+            const missingTags = Array.from(missingTagsSet);
             if (missingTags.length > 0) {
                 const candidates = [];
                 missingTags.forEach(cTag => candidates.push('#' + cTag, cTag));
@@ -682,16 +701,19 @@ const AdminDashboard = () => {
                         uSnap.forEach(uDoc => {
                             const uData = uDoc.data() || {};
                             const cTag = (uData.brawlStarsTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
-                            const entry = playerMap.get(cTag);
-                            if (entry) {
-                                const resolvedDiscordId = uData.discordId || (uDoc.id.startsWith('discord:') ? uDoc.id.slice(8) : null);
-                                if (uData.username && !String(uData.username).startsWith('#')) {
-                                    entry.discordUsername = uData.username;
+                            const targetKeys = keysByTag.get(cTag) || [cTag];
+                            targetKeys.forEach((tk) => {
+                                const entry = playerMap.get(tk);
+                                if (entry) {
+                                    const resolvedDiscordId = uData.discordId || (uDoc.id.startsWith('discord:') ? uDoc.id.slice(8) : null);
+                                    if (uData.username && !String(uData.username).startsWith('#') && (!entry.discordUsername || String(entry.discordUsername).startsWith('#'))) {
+                                        entry.discordUsername = uData.username;
+                                    }
+                                    if (!entry.discordId && resolvedDiscordId) {
+                                        entry.discordId = resolvedDiscordId;
+                                    }
                                 }
-                                if (!entry.discordId && resolvedDiscordId) {
-                                    entry.discordId = resolvedDiscordId;
-                                }
-                            }
+                            });
                         });
                     } catch (e) {
                         console.error('Admin users lookup warning:', e);
@@ -2002,7 +2024,7 @@ const AdminDashboard = () => {
                                                     const isRankedRow = selectedTournament.category === 'ranked';
                                                     const rankDisplay = player.currentRankedLabel || player.currentRankedTier;
                                                     return (
-                                                        <tr key={tag} className="hover:bg-gray-850/50 transition-colors">
+                                                        <tr key={player.id || tag} className="hover:bg-gray-850/50 transition-colors">
                                                             <td className="py-3 px-4 font-black text-gray-300">
                                                                 #{idx + 1}
                                                             </td>

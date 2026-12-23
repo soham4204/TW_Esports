@@ -148,16 +148,18 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
   // Merge registered teams with leaderboard scores: guarantees EVERY registered player appears
   useEffect(() => {
     const playerMap = new Map();
+    const keysByTag = new Map();
 
-    // 1. Seed with ALL registered players from teams (0 points by default)
+    // 1. Seed with ALL registered players from teams (0 points by default), keyed by registration ID
     rawTeams.forEach((team) => {
       const rawTag = team.playerTag || team.player1Id || '';
       const cleanTag = rawTag.toUpperCase().replace(/[^0-9A-Z]/g, '');
       if (!cleanTag) return;
 
+      const entryKey = team.id || cleanTag;
       const formattedTag = '#' + cleanTag;
-      playerMap.set(cleanTag, {
-        id: team.id || cleanTag,
+      playerMap.set(entryKey, {
+        id: entryKey,
         cleanTag,
         playerTag: formattedTag,
         discordUsername: team.discordUsername || null,
@@ -177,6 +179,10 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         matchesPlayed: 0,
         registeredAt: team.registeredAt || null
       });
+
+      const list = keysByTag.get(cleanTag) || [];
+      list.push(entryKey);
+      keysByTag.set(cleanTag, list);
     });
 
     // 2. Merge score documents from leaderboard
@@ -192,17 +198,32 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         ? entry.matchesPlayed
         : parseInt(entry.matchesPlayed || 0, 10);
 
+      const matchingKeys = keysByTag.get(cleanTag) || [];
+
       // Skip orphaned 0-score docs left behind after a player changed tags / left
       if (
         rawTeams.length > 0 &&
-        !playerMap.has(cleanTag) &&
+        matchingKeys.length === 0 &&
         (isNaN(score) || score === 0) &&
         (isNaN(matches) || matches === 0)
       ) {
         return;
       }
 
-      const existing = playerMap.get(cleanTag) || {
+      // If multiple registrations share a Brawl Stars tag, attach the score only to its matching account
+      let targetKey = cleanTag;
+      if (matchingKeys.length > 0) {
+        targetKey = matchingKeys.find((k) => {
+          const item = playerMap.get(k);
+          if (!item) return false;
+          if (entry.playerId && item.id === entry.playerId) return true;
+          if (entry.discordId && item.discordId === entry.discordId) return true;
+          if (entry.discordUsername && item.discordUsername === entry.discordUsername) return true;
+          return false;
+        }) || matchingKeys[0];
+      }
+
+      const existing = playerMap.get(targetKey) || {
         id: entry.id || cleanTag,
         cleanTag,
         playerTag: '#' + cleanTag,
@@ -224,19 +245,20 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         registeredAt: null
       };
 
-      const discordName = (entry.discordUsername && !entry.discordUsername.startsWith('#'))
-        ? entry.discordUsername
-        : existing.discordUsername;
+      const discordName = (existing.discordUsername && !existing.discordUsername.startsWith('#'))
+        ? existing.discordUsername
+        : (entry.discordUsername && !entry.discordUsername.startsWith('#') ? entry.discordUsername : null);
 
-      playerMap.set(cleanTag, {
+      playerMap.set(targetKey, {
         ...existing,
         ...entry,
+        id: existing.id,
         cleanTag,
         playerTag: '#' + cleanTag,
         discordUsername: discordName,
-        discordId: entry.discordId || existing.discordId,
-        teamName: entry.teamName || existing.teamName,
-        brawlStarsName: entry.brawlStarsName || existing.brawlStarsName,
+        discordId: existing.discordId || entry.discordId,
+        teamName: existing.teamName || entry.teamName,
+        brawlStarsName: existing.brawlStarsName || entry.brawlStarsName,
         totalScore: isNaN(score) ? 0 : score,
         totalTrophiesGained: Number(entry.totalTrophiesGained) || 0,
         totalTrophiesLost: Number(entry.totalTrophiesLost) || 0,
@@ -682,7 +704,7 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
 
                     return (
                       <tr
-                        key={row.cleanTag || row.id || row.playerTag}
+                        key={row.id || row.cleanTag || row.playerTag}
                         className={`hover:bg-slate-800/40 transition ${
                           isMe ? 'bg-blue-600/10 border-l-4 border-blue-500' : ''
                         }`}

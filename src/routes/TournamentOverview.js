@@ -226,6 +226,22 @@ const TournamentOverview = () => {
     setErrorMessage('');
 
     try {
+      const cleanCandidate = brawlStarsTag.toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0');
+      const existingTeamsSnap = await db.collection('tournaments').doc(id).collection('teams').get();
+      const duplicateOwner = existingTeamsSnap.docs.find((d) => {
+        if (d.id === user.uid) return false;
+        const dTag = (d.data()?.playerTag || d.data()?.player1Id || '')
+          .toUpperCase()
+          .replace(/[^0-9A-Z]/g, '')
+          .replace(/O/g, '0');
+        return Boolean(dTag && dTag === cleanCandidate);
+      });
+      if (duplicateOwner) {
+        setErrorMessage(`Player tag ${brawlStarsTag} is already registered in this tournament by another player.`);
+        setIsSubmitting(false);
+        return;
+      }
+
       const resolvedDiscordId =
         discordProfile.discordId ||
         (user?.uid?.startsWith('discord:') ? user.uid.slice(8) : null);
