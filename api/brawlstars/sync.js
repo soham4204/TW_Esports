@@ -116,6 +116,10 @@ function calculateTrophyPoints(startTrophies, trophyChange) {
   };
 }
 
+function toCanonicalSupercellTag(rawTag) {
+  return String(rawTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0');
+}
+
 function parseBattleTime(timeStr) {
   if (!timeStr) return new Date();
   const match = timeStr.match(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/);
@@ -124,13 +128,13 @@ function parseBattleTime(timeStr) {
 }
 
 function extractPlayerBattleInfo(battleItem, cleanTag) {
-  const normTag = cleanTag.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const normTag = toCanonicalSupercellTag(cleanTag);
   let found = null;
 
   if (battleItem.battle?.teams) {
     for (const team of battleItem.battle.teams) {
       for (const p of team) {
-        if ((p.tag || '').toUpperCase().replace(/[^0-9A-Z]/g, '') === normTag) {
+        if (toCanonicalSupercellTag(p.tag) === normTag) {
           found = p;
           break;
         }
@@ -141,7 +145,7 @@ function extractPlayerBattleInfo(battleItem, cleanTag) {
 
   if (!found && battleItem.battle?.players) {
     for (const p of battleItem.battle.players) {
-      if ((p.tag || '').toUpperCase().replace(/[^0-9A-Z]/g, '') === normTag) {
+      if (toCanonicalSupercellTag(p.tag) === normTag) {
         found = p;
         break;
       }
@@ -381,6 +385,7 @@ async function syncPlayerRanked(db, tournamentId, cleanTag, tourney, teamsMap) {
   ]);
 
   const profileData = profileRes?.data || null;
+  const canonicalMatchTag = profileData?.tag || cleanTag;
   const battles = battlelogRes?.data?.items || [];
 
   let newlyAddedPoints = 0;
@@ -398,7 +403,6 @@ async function syncPlayerRanked(db, tournamentId, cleanTag, tourney, teamsMap) {
     const bDate = parseBattleTime(bTimeStr);
     if (tourneyStart && bDate < tourneyStart) continue;
     if (tourneyEnd && bDate > tourneyEnd) continue;
-    if (playerRegTime && bDate < playerRegTime) continue;
 
     if (!isCompletedRankedBattle(b)) continue;
 
@@ -406,7 +410,7 @@ async function syncPlayerRanked(db, tournamentId, cleanTag, tourney, teamsMap) {
     const docSnap = await battleLogsRef.doc(docId).get();
     if (docSnap.exists) continue;
 
-    const info = extractPlayerBattleInfo(b, cleanTag);
+    const info = extractPlayerBattleInfo(b, canonicalMatchTag);
     if (!info.player || !info.brawler) continue;
 
     // In Supercell soloRanked/teamRanked battle logs, brawler.trophies stores Ranked rank index (1..22+)
@@ -499,7 +503,7 @@ module.exports = async (req, res) => {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method Not Allowed' });
 
-  const { tournamentId, playerTag, syncAll } = req.body;
+  const { tournamentId, playerTag, syncAll, syncStale } = req.body || {};
   if (!tournamentId) {
     return res.status(400).json({ error: 'Missing tournamentId' });
   }
@@ -508,14 +512,15 @@ module.exports = async (req, res) => {
 
   try {
     // 1. Fetch Tournament details
-    const tourneyDoc = await db.collection('tournaments').doc(tournamentId).get();
+    const tourneyRef = db.collection('tournaments').doc(tournamentId);
+    const tourneyDoc = await tourneyRef.get();
     if (!tourneyDoc.exists) {
       return res.status(404).json({ error: 'Tournament not found' });
     }
     const tourney = tourneyDoc.data();
 
     // 2. Fetch all registered teams to get registration time & Discord data
-    const teamsSnap = await db.collection('tournaments').doc(tournamentId).collection('teams').get();
+    const teamsSnap = await tourneyRef.collection('teams').get();
     const teamsMap = {};
     teamsSnap.docs.forEach(doc => {
       const data = doc.data();
@@ -528,19 +533,47 @@ module.exports = async (req, res) => {
 
     const syncFn = tourney.category === 'ranked' ? syncPlayerRanked : syncPlayerTrophies;
 
-    // 3. If syncAll: iterate through all registered players in the tournament
-    if (syncAll) {
+    // 3. If syncAll or syncStale: iterate through all registered players in the tournament
+    if (syncAll || syncStale) {
+      if (syncStale && !syncAll) {
+        const nowMs = Date.now();
+        const startDate = tourney.startsAt ? new Date(tourney.startsAt.toDate ? tourney.startsAt.toDate() : tourney.startsAt) : null;
+        const endDate = tourney.endsAt ? new Date(tourney.endsAt.toDate ? tourney.endsAt.toDate() : tourney.endsAt) : null;
+
+        if (startDate && nowMs < startDate.getTime()) {
+          return res.status(200).json({ success: true, tournamentId, skipped: true, reason: 'Tournament has not started' });
+        }
+        if (endDate && nowMs > endDate.getTime() + 24 * 60 * 60 * 1000) {
+          return res.status(200).json({ success: true, tournamentId, skipped: true, reason: 'Tournament archive' });
+        }
+
+        const lastAutoMs = tourney.lastAutoSyncedAt
+          ? (tourney.lastAutoSyncedAt.toDate ? tourney.lastAutoSyncedAt.toDate().getTime() : new Date(tourney.lastAutoSyncedAt).getTime())
+          : 0;
+        if (lastAutoMs && nowMs - lastAutoMs < 60000) {
+          return res.status(200).json({ success: true, tournamentId, skipped: true, reason: 'Cooldown active' });
+        }
+
+        await tourneyRef.set({ lastAutoSyncedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+      }
+
       const results = [];
       const tags = Object.keys(teamsMap);
-      for (const cTag of tags) {
-        try {
-          const r = await syncFn(db, tournamentId, cTag, tourney, teamsMap);
-          results.push(r);
-        } catch (err) {
-          console.error(`Error syncing ${cTag}:`, err.message);
-          results.push({ cleanTag: cTag, error: err.message });
-        }
+      for (let i = 0; i < tags.length; i += 4) {
+        const chunk = tags.slice(i, i + 4);
+        const batchResults = await Promise.all(
+          chunk.map(async (cTag) => {
+            try {
+              return await syncFn(db, tournamentId, cTag, tourney, teamsMap);
+            } catch (err) {
+              console.error(`Error syncing ${cTag}:`, err.message);
+              return { cleanTag: cTag, error: err.message };
+            }
+          })
+        );
+        results.push(...batchResults);
       }
+
       return res.status(200).json({
         success: true,
         tournamentId,

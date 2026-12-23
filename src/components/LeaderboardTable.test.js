@@ -50,7 +50,7 @@ jest.mock('../firebase-config', () => ({
   }
 }));
 
-jest.mock('axios', () => ({ post: jest.fn() }));
+jest.mock('axios', () => ({ post: jest.fn(() => Promise.resolve({ data: {} })) }));
 
 describe('LeaderboardTable pagination and Your Score', () => {
   beforeEach(() => {
@@ -228,5 +228,37 @@ describe('LeaderboardTable pagination and Your Score', () => {
     expect(await within(yourScore).findByText('Mythic III')).toBeInTheDocument();
     expect(within(yourScore).getByText('4W')).toBeInTheDocument();
     expect(within(yourScore).getByText('2L')).toBeInTheDocument();
+  });
+
+  test('ignores orphaned zero-score leaderboard documents that are not registered in teams', () => {
+    mockTeamsDocs = [
+      { id: 'discord:6001', playerTag: '#REAL01', discordUsername: 'real_player', discordId: '6001' }
+    ];
+    mockLeaderboardDocs = [
+      {
+        id: '#OLD000',
+        playerTag: '#OLD000',
+        discordUsername: 'real_player',
+        discordId: '6001',
+        totalScore: 0,
+        matchesPlayed: 0
+      },
+      {
+        id: '#REAL01',
+        playerTag: '#REAL01',
+        discordUsername: 'real_player',
+        discordId: '6001',
+        currentRankedLabel: 'Gold II',
+        rankedWins: 2,
+        rankedLosses: 0,
+        totalScore: 26,
+        matchesPlayed: 2
+      }
+    ];
+
+    render(<LeaderboardTable tournamentId="t-orphan" tournamentCategory="ranked" currentPlayerTag="" />);
+    const tableRegion = screen.getByRole('region', { name: /Tournament leaderboard table/i });
+    expect(within(tableRegion).getByText('#REAL01')).toBeInTheDocument();
+    expect(within(tableRegion).queryByText('#OLD000')).not.toBeInTheDocument();
   });
 });

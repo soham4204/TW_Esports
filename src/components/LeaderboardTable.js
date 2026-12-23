@@ -126,6 +126,25 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
     };
   }, [tournamentId]);
 
+  // Throttled all-player auto-sync when viewing active or recently completed tournaments
+  useEffect(() => {
+    if (!tournamentId) return;
+    let cancelled = false;
+    const triggerStaleSync = () => {
+      Promise.resolve(
+        axios.post('/api/brawlstars/sync', { tournamentId, syncStale: true })
+      ).catch(() => {});
+    };
+    triggerStaleSync();
+    const timer = setInterval(() => {
+      if (!cancelled) triggerStaleSync();
+    }, 60000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [tournamentId]);
+
   // Merge registered teams with leaderboard scores: guarantees EVERY registered player appears
   useEffect(() => {
     const playerMap = new Map();
@@ -166,6 +185,23 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
       const cleanTag = rawTag.toUpperCase().replace(/[^0-9A-Z]/g, '');
       if (!cleanTag) return;
 
+      const score = typeof entry.totalScore === 'number'
+        ? entry.totalScore
+        : parseInt(entry.totalScore || 0, 10);
+      const matches = typeof entry.matchesPlayed === 'number'
+        ? entry.matchesPlayed
+        : parseInt(entry.matchesPlayed || 0, 10);
+
+      // Skip orphaned 0-score docs left behind after a player changed tags / left
+      if (
+        rawTeams.length > 0 &&
+        !playerMap.has(cleanTag) &&
+        (isNaN(score) || score === 0) &&
+        (isNaN(matches) || matches === 0)
+      ) {
+        return;
+      }
+
       const existing = playerMap.get(cleanTag) || {
         id: entry.id || cleanTag,
         cleanTag,
@@ -187,13 +223,6 @@ export default function LeaderboardTable({ tournamentId, tournamentCategory, cur
         matchesPlayed: 0,
         registeredAt: null
       };
-
-      const score = typeof entry.totalScore === 'number'
-        ? entry.totalScore
-        : parseInt(entry.totalScore || 0, 10);
-      const matches = typeof entry.matchesPlayed === 'number'
-        ? entry.matchesPlayed
-        : parseInt(entry.matchesPlayed || 0, 10);
 
       const discordName = (entry.discordUsername && !entry.discordUsername.startsWith('#'))
         ? entry.discordUsername

@@ -619,6 +619,16 @@ const AdminDashboard = () => {
                 const rawTag = data.playerTag || doc.id || '';
                 const cleanTag = rawTag.toUpperCase().replace(/[^0-9A-Z]/g, '');
                 if (!cleanTag) return;
+                const score = typeof data.totalScore === 'number' ? data.totalScore : parseInt(data.totalScore || 0, 10);
+                const matches = typeof data.matchesPlayed === 'number' ? data.matchesPlayed : parseInt(data.matchesPlayed || 0, 10);
+                if (
+                    teamsSnapshot.size > 0 &&
+                    !playerMap.has(cleanTag) &&
+                    (isNaN(score) || score === 0) &&
+                    (isNaN(matches) || matches === 0)
+                ) {
+                    return;
+                }
                 const existing = playerMap.get(cleanTag) || {
                     id: doc.id,
                     cleanTag,
@@ -631,8 +641,6 @@ const AdminDashboard = () => {
                     rankVerified: false,
                     matchesPlayed: 0
                 };
-                const score = typeof data.totalScore === 'number' ? data.totalScore : parseInt(data.totalScore || 0, 10);
-                const matches = typeof data.matchesPlayed === 'number' ? data.matchesPlayed : parseInt(data.matchesPlayed || 0, 10);
                 const discordName = (data.discordUsername && !data.discordUsername.startsWith('#'))
                     ? data.discordUsername
                     : existing.discordUsername;
@@ -833,6 +841,7 @@ const AdminDashboard = () => {
 
         const rawTag = player.playerTag || player.player1Id || player.id || '';
         const cleanTag = rawTag.toUpperCase().replace(/[^0-9A-Z]/g, '');
+        const canonicalTag = cleanTag.replace(/O/g, '0');
 
         try {
             const snap = await db
@@ -844,8 +853,8 @@ const AdminDashboard = () => {
             const matches = [];
             snap.forEach(doc => {
                 const data = doc.data();
-                const pTag = (data.playerTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
-                if (pTag === cleanTag || doc.id.startsWith(cleanTag + '_')) {
+                const pTag = (data.playerTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '').replace(/O/g, '0');
+                if (pTag === canonicalTag || doc.id.startsWith(cleanTag + '_') || doc.id.startsWith(canonicalTag + '_')) {
                     matches.push({
                         id: doc.id,
                         ...data,

@@ -183,12 +183,13 @@ const TournamentOverview = () => {
     if (!brawlStarsTag || !id) return;
     const cTag = (brawlStarsTag || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
     if (!cTag) return;
+    const tagCandidates = Array.from(new Set([cTag, cTag.replace(/O/g, '0')]));
 
     const unsubscribeMatches = db
       .collection('tournaments')
       .doc(id)
       .collection('battle_logs')
-      .where('cleanTag', '==', cTag)
+      .where('cleanTag', 'in', tagCandidates)
       .onSnapshot(
         (snap) => {
           const list = [];
