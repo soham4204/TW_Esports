@@ -250,7 +250,7 @@ function buildHtmlFromTemplate(templateHtml, { appHtml, meta, initialData }) {
     );
   }
 
-  html = html.replace('</head>', `  ${extraHeadTags.join('\n  ')}\n  </head>`);
+  html = html.replace('</title>', `</title>\n  ${extraHeadTags.join('\n  ')}`);
 
   // Inject pre-rendered markup inside #root
   html = html.replace('<div id="root"></div>', `<div id="root">${appHtml}</div>`);
