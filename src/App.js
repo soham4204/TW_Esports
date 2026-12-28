@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import HomeComponent from './routes/Home';
 import ContactUsComponent from './routes/ContactUs';
 import AdminDashboardComponent from './routes/AdminDashboard';
@@ -14,9 +14,32 @@ import PrivacyPolicy from './routes/PrivacyPolicy';
 import Terms from './routes/Terms';
 import Disclaimer from './routes/Disclaimer';
 import DiscordCallback from './routes/DiscordCallback';
+import NotFound from './routes/NotFound';
 import Footer from './components/Footer';
 
 const CANONICAL_HOST = 'https://r7esports.in';
+
+const CANONICAL_PUBLIC_ROUTES = new Set([
+  '/',
+  '/news',
+  '/leaderboard',
+  '/about-us',
+  '/privacy-policy',
+  '/terms',
+  '/disclaimer',
+  '/contactus'
+]);
+
+function getValidCanonicalUrl(pathname) {
+  const cleanPath = (pathname || '/').replace(/\/+$/, '') || '/';
+  if (CANONICAL_PUBLIC_ROUTES.has(cleanPath)) {
+    return `${CANONICAL_HOST}${cleanPath}`;
+  }
+  if (/^\/tournament\/[^/]+$/.test(cleanPath)) {
+    return `${CANONICAL_HOST}${cleanPath}`;
+  }
+  return null;
+}
 
 function RouteEffects() {
   const { pathname } = useLocation();
@@ -28,22 +51,28 @@ function RouteEffects() {
       return;
     }
 
-    const normalizedPath = (pathname === '/' || pathname === '/home' || pathname === '/tournaments')
-      ? '/'
-      : pathname.replace(/\/+$/, '') || '/';
-    const canonicalUrl = `${CANONICAL_HOST}${normalizedPath}`;
-
+    const canonicalUrl = getValidCanonicalUrl(pathname);
     let canonicalEl = document.querySelector('link[rel="canonical"]');
-    if (!canonicalEl) {
-      canonicalEl = document.createElement('link');
-      canonicalEl.setAttribute('rel', 'canonical');
-      document.head.appendChild(canonicalEl);
-    }
-    canonicalEl.setAttribute('href', canonicalUrl);
 
-    const ogUrlEl = document.querySelector('meta[property="og:url"]');
-    if (ogUrlEl) {
-      ogUrlEl.setAttribute('content', canonicalUrl);
+    if (canonicalUrl) {
+      if (!canonicalEl) {
+        canonicalEl = document.createElement('link');
+        canonicalEl.setAttribute('rel', 'canonical');
+        document.head.appendChild(canonicalEl);
+      }
+      canonicalEl.setAttribute('href', canonicalUrl);
+
+      const ogUrlEl = document.querySelector('meta[property="og:url"]');
+      if (ogUrlEl) {
+        ogUrlEl.setAttribute('content', canonicalUrl);
+      }
+
+      const robotsMeta = document.querySelector('meta[name="robots"]');
+      if (robotsMeta && robotsMeta.getAttribute('content')?.includes('noindex')) {
+        robotsMeta.remove();
+      }
+    } else if (canonicalEl) {
+      canonicalEl.remove();
     }
   }, [pathname]);
   return null;
@@ -57,8 +86,8 @@ export function AppRoutes() {
         <Routes>
           {/* Main User Flow */}
           <Route path="/" element={<HomeComponent />} />
-          <Route path="/home" element={<HomeComponent />} />
-          <Route path="/tournaments" element={<HomeComponent />} />
+          <Route path="/home" element={<Navigate to="/" replace />} />
+          <Route path="/tournaments" element={<Navigate to="/" replace />} />
           <Route path="/news" element={<NewsPage />} />
           <Route path="/news/:slug" element={<ArticlePage />} />
           <Route path="/my-account" element={<MyAccount />} />
@@ -75,8 +104,8 @@ export function AppRoutes() {
           <Route path="/terms" element={<Terms />} />
           <Route path="/disclaimer" element={<Disclaimer />} />
 
-          {/* Catch-all Redirect to Home */}
-          <Route path="*" element={<HomeComponent />} />
+          {/* 404 Not Found for Unknown URLs */}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
       <Footer />

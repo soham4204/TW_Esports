@@ -32,7 +32,7 @@ const MyTournaments = () => {
             <ArrowLeft size={16} /> My Account
           </Link>
           <Link
-            to="/home"
+            to="/"
             className="text-xs font-bold text-blue-400 hover:text-blue-300 transition"
           >
             Browse All Tournaments

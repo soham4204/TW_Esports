@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { Info, Trophy, Newspaper, Users, ShieldCheck } from 'lucide-react';
 
@@ -89,12 +90,12 @@ const AboutUs = () => {
             Have a question about an event, your account, an article or the R7 community?
             Send us a message through our contact page.
           </p>
-          <a
-            href="/contactus"
+          <Link
+            to="/contactus"
             className="inline-flex items-center justify-center rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-3 text-sm font-bold text-white transition"
           >
             Contact R7 Esports
-          </a>
+          </Link>
         </section>
       </main>
     </div>

@@ -1285,7 +1285,7 @@ const AdminDashboard = () => {
 
                     <div className="text-center mt-6">
                         <button
-                            onClick={() => navigate('/home')}
+                            onClick={() => navigate('/')}
                             className="text-xs text-gray-500 hover:text-gray-300 transition-colors"
                         >
                             ← Return to R7 Esports Home
@@ -1306,7 +1306,7 @@ const AdminDashboard = () => {
             <div className="max-w-7xl mx-auto px-4 py-6">
                 {/* Header with Admin Actions: Change Password & Sign Out */}
                 <div className="flex justify-between items-center mb-8 border-b border-gray-800 pb-4">
-                    <BackButton path="/home" />
+                    <BackButton path="/" />
                     <div className="flex items-center gap-3">
                         <div className="flex items-center gap-3 mr-2">
                             <img src={logo} alt="R7 Esports" className="h-12" />

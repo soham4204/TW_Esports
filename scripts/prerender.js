@@ -226,18 +226,27 @@ function buildHtmlFromTemplate(templateHtml, { appHtml, meta, initialData }) {
     `<meta name="description" content="${escapeHtml(meta.description)}" />`
   );
 
-  // Inject canonical, OpenGraph, Twitter, and optional JSON-LD tags before </head>
-  const extraHeadTags = [
-    `<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`,
+  // Inject canonical, OpenGraph, Twitter, robots, and optional JSON-LD tags
+  const extraHeadTags = [];
+
+  if (meta.robots) {
+    extraHeadTags.push(`<meta name="robots" content="${escapeHtml(meta.robots)}" />`);
+  }
+
+  if (meta.canonical) {
+    extraHeadTags.push(`<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`);
+    extraHeadTags.push(`<meta property="og:url" content="${escapeHtml(meta.canonical)}" />`);
+  }
+
+  extraHeadTags.push(
     `<meta property="og:title" content="${escapeHtml(meta.title)}" />`,
     `<meta property="og:description" content="${escapeHtml(meta.description)}" />`,
-    `<meta property="og:url" content="${escapeHtml(meta.canonical)}" />`,
     `<meta property="og:type" content="${escapeHtml(meta.ogType || 'website')}" />`,
     `<meta property="og:site_name" content="R7 Esports" />`,
     `<meta name="twitter:card" content="${meta.ogImage ? 'summary_large_image' : 'summary'}" />`,
     `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`,
     `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`
-  ];
+  );
 
   if (meta.ogImage) {
     extraHeadTags.push(`<meta property="og:image" content="${escapeHtml(meta.ogImage)}" />`);
@@ -272,8 +281,12 @@ async function run() {
 
   const rawTemplateHtml = fs.readFileSync(indexPath, 'utf8');
 
-  // Preserve clean unhydrated SPA shell for dynamic/private routes (/tournament/:id, /my-account, /admin, etc.)
-  fs.writeFileSync(path.join(BUILD_DIR, '_spa.html'), rawTemplateHtml, 'utf8');
+  // Preserve clean unhydrated SPA shell for private/app routes (/my-account, /my-tournaments, /admin, etc.)
+  const spaHtmlWithNoindex = rawTemplateHtml.replace(
+    '</title>',
+    '</title>\n  <meta name="robots" content="noindex, nofollow" />'
+  );
+  fs.writeFileSync(path.join(BUILD_DIR, '_spa.html'), spaHtmlWithNoindex, 'utf8');
   console.log('[prerender] Saved dynamic SPA fallback shell -> build/_spa.html');
 
   const assetFiles = loadAssetManifest();
@@ -307,25 +320,14 @@ async function run() {
       }
     },
     {
-      route: '/home',
-      outFile: 'home.html',
-      initialData: { route: '/home', articles },
+      route: '/404',
+      outFile: '404.html',
+      initialData: null,
       meta: {
-        title: 'R7 Esports | Brawl Stars Tournaments, News & Leaderboards',
-        description:
-          'R7 Esports: Join free Brawl Stars tournaments, read competitive esports news and guides, and climb live tournament leaderboards.',
-        canonical: `${BASE_URL}/`
-      }
-    },
-    {
-      route: '/tournaments',
-      outFile: 'tournaments.html',
-      initialData: { route: '/tournaments', articles },
-      meta: {
-        title: 'R7 Esports | Brawl Stars Tournaments, News & Leaderboards',
-        description:
-          'R7 Esports: Join free Brawl Stars tournaments, read competitive esports news and guides, and climb live tournament leaderboards.',
-        canonical: `${BASE_URL}/`
+        title: '404 - Page Not Found | R7 Esports',
+        description: 'The requested page could not be found on R7 Esports.',
+        canonical: null,
+        robots: 'noindex, nofollow'
       }
     },
     {

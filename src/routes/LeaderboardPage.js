@@ -101,7 +101,7 @@ export default function LeaderboardPage() {
         {/* Clean Back & Quick Navigation Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <Link
-            to="/home"
+            to="/"
             className="inline-flex items-center gap-2 text-sm font-semibold text-slate-400 hover:text-white transition"
           >
             <ArrowLeft size={16} /> Back to Tournaments

@@ -41,7 +41,7 @@ const LandingPage = () => {
 
         {/* Main CTA - No Login/Register */}
         <div className="mt-12 text-center">
-          <Link to="/home">
+          <Link to="/">
             <button className="bg-gradient-to-r from-blue-500 to-purple-600 px-12 py-5 rounded-full text-xl font-bold transform transition-all hover:scale-105 hover:shadow-[0_0_30px_rgba(59,130,246,0.5)]">
               View Active Tournaments
             </button>

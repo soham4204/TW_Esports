@@ -29,7 +29,7 @@ const DiscordCallback = () => {
       if (!code) {
         setStatus('error');
         setErrorMessage('No authorization code found from Discord.');
-        setTimeout(() => navigate('/home'), 3000);
+        setTimeout(() => navigate('/'), 3000);
         return;
       }
 
@@ -69,7 +69,7 @@ const DiscordCallback = () => {
         
         // Redirect to home after a brief success message
         setTimeout(() => {
-          navigate('/home');
+          navigate('/');
         }, 1500);
 
       } catch (error) {
@@ -108,7 +108,7 @@ const DiscordCallback = () => {
             <h2 className="text-2xl font-bold mb-2 text-red-400">Authentication Failed</h2>
             <p className="text-slate-300 mb-6">{errorMessage}</p>
             <button 
-              onClick={() => navigate('/home')}
+              onClick={() => navigate('/')}
               className="bg-slate-800 hover:bg-slate-700 text-white px-6 py-3 rounded-lg font-medium transition-colors w-full"
             >
               Return Home

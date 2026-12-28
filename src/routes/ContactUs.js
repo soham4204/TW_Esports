@@ -32,7 +32,7 @@ const ContactUsComponent = () => {
             <ArrowLeft size={16} /> My Account
           </Link>
           <Link
-            to="/home"
+            to="/"
             className="text-xs sm:text-sm font-bold text-blue-400 hover:text-blue-300 transition"
           >
             Back to Tournaments

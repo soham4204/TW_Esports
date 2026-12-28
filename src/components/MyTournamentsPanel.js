@@ -197,7 +197,7 @@ export default function MyTournamentsPanel({ user, authChecked = true, onOpenLog
               You haven&apos;t registered for any tournaments yet. Browse active events on the homepage to join your first competition!
             </p>
             <Link
-              to="/home"
+              to="/"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-black transition shadow-lg shadow-blue-600/25"
             >
               Browse Tournaments <ArrowRight size={16} />

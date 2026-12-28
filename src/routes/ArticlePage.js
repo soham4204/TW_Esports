@@ -123,7 +123,25 @@ export default function ArticlePage() {
 
   // Dynamic SEO Metadata Injection
   useEffect(() => {
+    if (error || (!loading && !article)) {
+      document.title = 'Article Not Found | R7 Esports';
+      const canonical = document.querySelector('link[rel="canonical"]');
+      if (canonical) canonical.remove();
+      let robotsMeta = document.querySelector('meta[name="robots"]');
+      if (!robotsMeta) {
+        robotsMeta = document.createElement('meta');
+        robotsMeta.setAttribute('name', 'robots');
+        document.head.appendChild(robotsMeta);
+      }
+      robotsMeta.setAttribute('content', 'noindex, nofollow');
+      return;
+    }
     if (!article) return;
+
+    const existingRobots = document.querySelector('meta[name="robots"]');
+    if (existingRobots && existingRobots.getAttribute('content')?.includes('noindex')) {
+      existingRobots.remove();
+    }
 
     const pageTitle = `${article.seoTitle || article.title} | R7 Esports`;
     document.title = pageTitle;
@@ -210,7 +228,7 @@ export default function ArticlePage() {
       const existing = document.getElementById('article-json-ld');
       if (existing) existing.remove();
     };
-  }, [article]);
+  }, [article, error, loading]);
 
   const formatDate = (val) => {
     if (!val) return 'Recent';
@@ -317,7 +335,7 @@ export default function ArticlePage() {
           </button>
 
           <nav className="hidden sm:flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-            <Link to="/home" className="hover:text-slate-300">Home</Link>
+            <Link to="/" className="hover:text-slate-300">Home</Link>
             <ChevronRight size={12} />
             <Link to="/news" className="hover:text-slate-300">News</Link>
             <ChevronRight size={12} />

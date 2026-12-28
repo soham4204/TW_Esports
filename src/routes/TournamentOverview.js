@@ -131,6 +131,16 @@ const TournamentOverview = () => {
           document.title = `${tData.name || 'Tournament'} | R7 Esports`;
         } else {
           setErrorMessage('Tournament not found');
+          document.title = 'Tournament Not Found | R7 Esports';
+          const canonical = document.querySelector('link[rel="canonical"]');
+          if (canonical) canonical.remove();
+          let robotsMeta = document.querySelector('meta[name="robots"]');
+          if (!robotsMeta) {
+            robotsMeta = document.createElement('meta');
+            robotsMeta.setAttribute('name', 'robots');
+            document.head.appendChild(robotsMeta);
+          }
+          robotsMeta.setAttribute('content', 'noindex, nofollow');
         }
       } catch (err) {
         setErrorMessage('Failed to load tournament');
@@ -340,7 +350,7 @@ const TournamentOverview = () => {
         <div className="max-w-4xl mx-auto px-4 mt-12 text-center">
           <AlertCircle size={56} className="mx-auto text-red-500 mb-4" />
           <h2 className="text-2xl font-bold">{errorMessage || 'Tournament Not Found'}</h2>
-          <button onClick={() => navigate('/home')} className="mt-6 px-6 py-2.5 bg-blue-600 rounded-xl font-bold">
+          <button onClick={() => navigate('/')} className="mt-6 px-6 py-2.5 bg-blue-600 rounded-xl font-bold">
             Back to Tournaments
           </button>
         </div>
@@ -381,7 +391,7 @@ const TournamentOverview = () => {
 
       {/* Back Button */}
       <div className="max-w-6xl mx-auto px-4 pt-5 flex items-center justify-between gap-4">
-        <Link to="/home" className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition text-sm font-semibold">
+        <Link to="/" className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition text-sm font-semibold">
           <ArrowLeft size={16} /> Back to Tournaments
         </Link>
 
