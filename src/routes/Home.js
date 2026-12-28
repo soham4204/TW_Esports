@@ -4,7 +4,6 @@ import Navbar from '../components/Navbar';
 import TournamentCard from '../components/TournamentCard';
 import { db } from '../firebase-config';
 import { getInitialData } from '../utils/prerenderData';
-import AdComponent from '../components/AdComponent';
 import {
   Newspaper,
   Trophy,
@@ -501,11 +500,6 @@ const HomeComponent = () => {
           )}
         </section>
       </main>
-
-      {/* Ad Component */}
-      <div className="bg-slate-900/80 border-t border-slate-800/80 p-4 text-center mt-8">
-        <AdComponent adSlot={3058069917} />
-      </div>
     </div>
   );
 };

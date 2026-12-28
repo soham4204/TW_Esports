@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, Users, Zap, ShieldCheck } from 'lucide-react';
-import AdComponent from '../components/AdComponent';
 
 const LandingPage = () => {
   const features = [
@@ -65,11 +64,6 @@ const LandingPage = () => {
               </div>
             </div>
           ))}
-        </div>
-
-        {/* Ad Placement */}
-        <div className="mt-20 py-8 border-y border-gray-800">
-          <AdComponent adSlot={3058069917}/>
         </div>
       </div>
     </div>
