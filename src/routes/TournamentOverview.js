@@ -222,7 +222,7 @@ const TournamentOverview = () => {
 
   // Handle Join Tournament
   const handleRegister = async () => {
-    if (!user || !discordProfile) {
+    if (!user) {
       setIsLoginModalOpen(true);
       return;
     }
@@ -253,31 +253,23 @@ const TournamentOverview = () => {
       }
 
       const resolvedDiscordId =
-        discordProfile.discordId ||
+        discordProfile?.discordId ||
         (user?.uid?.startsWith('discord:') ? user.uid.slice(8) : null);
+      const resolvedUsername =
+        discordProfile?.username ||
+        brawlStarsName ||
+        user?.displayName ||
+        brawlStarsTag;
 
       await db.collection('tournaments').doc(id).collection('teams').doc(user.uid).set({
-        teamName: brawlStarsName || discordProfile.username,
-        discordUsername: discordProfile.username,
+        teamName: brawlStarsName || resolvedUsername,
+        discordUsername: resolvedUsername,
         discordId: resolvedDiscordId,
-        avatar: discordProfile.avatar || null,
+        avatar: discordProfile?.avatar || null,
         playerTag: brawlStarsTag,
         brawlStarsName: brawlStarsName || '',
         registeredAt: firebase.firestore.FieldValue.serverTimestamp()
       });
-
-      await db.collection('tournaments').doc(id).collection('leaderboard').doc(brawlStarsTag).set(
-        {
-          playerTag: brawlStarsTag,
-          playerName: discordProfile.username || brawlStarsName,
-          discordUsername: discordProfile.username,
-          discordId: resolvedDiscordId,
-          totalScore: 0,
-          matchesPlayed: 0,
-          lastSyncedAt: firebase.firestore.FieldValue.serverTimestamp()
-        },
-        { merge: true }
-      );
 
       await db.collection('users').doc(user.uid).collection('myTournaments').doc(id).set({
         joinedAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -285,6 +277,12 @@ const TournamentOverview = () => {
       });
 
       setIsAlreadyRegistered(true);
+
+      // Trigger server-side leaderboard doc creation/sync (client writes to /leaderboard are blocked by firestore.rules)
+      axios.post('/api/brawlstars/sync', {
+        tournamentId: id,
+        playerTag: brawlStarsTag
+      }).catch(() => {});
     } catch (err) {
       setErrorMessage(err.message || 'Registration failed. Try again.');
     } finally {

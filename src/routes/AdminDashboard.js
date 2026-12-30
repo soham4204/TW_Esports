@@ -75,6 +75,8 @@ const AdminDashboard = () => {
     const [discordlink, setDiscordLink] = useState('');
     const [type, setType] = useState('1v1');
     const [category, setCategory] = useState('trophy'); // 'trophy' | 'ranked'
+    const [categoryManuallySelected, setCategoryManuallySelected] = useState(false);
+    const [switchingCategory, setSwitchingCategory] = useState(false);
     const [prizePool, setPrizePool] = useState('');
     const [startsAt, setStartsAt] = useState('');
     const [endsAt, setEndsAt] = useState('');
@@ -437,6 +439,7 @@ const AdminDashboard = () => {
         setDiscordLink('');
         setType('1v1');
         setCategory('trophy');
+        setCategoryManuallySelected(false);
         setPrizePool('');
         setStartsAt('');
         setEndsAt('');
@@ -453,6 +456,7 @@ const AdminDashboard = () => {
         setDiscordLink(tournament.discordlink || '');
         setType(tournament.type || '1v1');
         setCategory(tournament.category || 'trophy');
+        setCategoryManuallySelected(true);
         setPrizePool(tournament.prizePool !== undefined ? tournament.prizePool : '');
         setStartsAt(formatDateForInput(tournament.startsAt));
         setEndsAt(formatDateForInput(tournament.endsAt));
@@ -558,6 +562,60 @@ const AdminDashboard = () => {
             alert('Error saving tournament: ' + msg);
         } finally {
             setIsSavingTournament(false);
+        }
+    };
+
+    const handleQuickSwitchCategory = async (tournament, nextCategory) => {
+        if (!tournament?.id || switchingCategory) return;
+        setSwitchingCategory(true);
+        setTournamentError('');
+
+        const toIsoSafe = (val) => {
+            if (!val) return null;
+            if (typeof val?.toDate === 'function') return val.toDate().toISOString();
+            if (val?.seconds) return new Date(val.seconds * 1000).toISOString();
+            const d = new Date(val);
+            return isNaN(d.getTime()) ? null : d.toISOString();
+        };
+
+        try {
+            const creds = await getAdminCredentials();
+            const tournamentData = {
+                name: tournament.name || '',
+                description: tournament.description || '',
+                thumbnail: tournament.thumbnail || '',
+                slots: Number(tournament.slots) || 0,
+                discordlink: tournament.discordlink || '',
+                type: tournament.type || '1v1',
+                category: nextCategory,
+                prizePool: Number(tournament.prizePool) || 0,
+                startsAt: toIsoSafe(tournament.startsAt),
+                endsAt: toIsoSafe(tournament.endsAt)
+            };
+
+            const res = await axios.post('/api/tournaments/manage', {
+                action: 'save',
+                token: creds.token,
+                id: tournament.id,
+                tournamentData
+            }, {
+                headers: creds.headers
+            });
+
+            if (res.data?.success) {
+                setSelectedTournament(prev => (prev && prev.id === tournament.id ? { ...prev, category: nextCategory } : prev));
+                setSuccessMessage(`Switched "${tournament.name}" to ${nextCategory === 'ranked' ? 'Ranked Mode' : 'Trophy Ladder'} scoring.`);
+                fetchTournaments();
+                fetchLeaderboard(tournament.id);
+                setTimeout(() => setSuccessMessage(''), 5000);
+            }
+        } catch (error) {
+            console.error('Error switching tournament category: ', error);
+            const msg = error.response?.data?.error || error.message || 'Failed to update tournament category';
+            setTournamentError(msg);
+            alert('Error switching category: ' + msg);
+        } finally {
+            setSwitchingCategory(false);
         }
     };
 
@@ -1423,7 +1481,13 @@ const AdminDashboard = () => {
                                         <input
                                             type="text"
                                             value={tournamentName}
-                                            onChange={(e) => setTournamentName(e.target.value)}
+                                            onChange={(e) => {
+                                                const nextName = e.target.value;
+                                                setTournamentName(nextName);
+                                                if (!isEditing && !categoryManuallySelected && /\branked\b/i.test(nextName)) {
+                                                    setCategory('ranked');
+                                                }
+                                            }}
                                             className="w-full bg-gray-800/90 border border-gray-700 rounded-xl pl-10 pr-4 py-3 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                                             placeholder="e.g. Brawl Masters Weekly Cup"
                                             required
@@ -1459,7 +1523,7 @@ const AdminDashboard = () => {
                                     <div className="grid grid-cols-2 gap-3">
                                         <button
                                             type="button"
-                                            onClick={() => setCategory('trophy')}
+                                            onClick={() => { setCategory('trophy'); setCategoryManuallySelected(true); }}
                                             className={`p-3 rounded-xl border flex items-center justify-center gap-2 font-bold text-sm transition-all ${
                                                 category === 'trophy' 
                                                     ? 'bg-amber-500/20 border-amber-500 text-amber-300 ring-2 ring-amber-500/50 shadow-lg shadow-amber-500/10' 
@@ -1471,7 +1535,7 @@ const AdminDashboard = () => {
                                         </button>
                                         <button
                                             type="button"
-                                            onClick={() => setCategory('ranked')}
+                                            onClick={() => { setCategory('ranked'); setCategoryManuallySelected(true); }}
                                             className={`p-3 rounded-xl border flex items-center justify-center gap-2 font-bold text-sm transition-all ${
                                                 category === 'ranked' 
                                                     ? 'bg-purple-500/20 border-purple-500 text-purple-300 ring-2 ring-purple-500/50 shadow-lg shadow-purple-500/10' 
@@ -1487,6 +1551,20 @@ const AdminDashboard = () => {
                                             ? '🏆 Filters & tracks standard trophy ladder matches only (Ranked battles excluded).' 
                                             : '⚔️ Filters & tracks soloRanked / teamRanked competitive battles only.'}
                                     </p>
+                                    {/\branked\b/i.test(tournamentName) && category === 'trophy' && (
+                                        <div className="mt-2 p-3 rounded-xl bg-amber-950/50 border border-amber-500/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                            <span className="text-amber-200 font-medium">
+                                                ⚠️ Tournament name includes &quot;Ranked&quot;, but scoring is set to <strong>Trophy Ladder</strong>.
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => { setCategory('ranked'); setCategoryManuallySelected(true); }}
+                                                className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-bold transition-colors"
+                                            >
+                                                Switch to Ranked Mode
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Prize Pool (R7 Tokens) */}
@@ -1866,7 +1944,32 @@ const AdminDashboard = () => {
                                 </p>
                             </div>
 
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center gap-3">
+                                {selectedTournament.category !== 'ranked' ? (
+                                    <button
+                                        onClick={() => handleQuickSwitchCategory(selectedTournament, 'ranked')}
+                                        disabled={switchingCategory}
+                                        className={`flex items-center gap-2 px-4 py-2.5 text-sm font-black rounded-xl border transition-all disabled:opacity-50 ${
+                                            /\branked\b/i.test(selectedTournament.name || '')
+                                                ? 'bg-purple-600 hover:bg-purple-500 text-white border-purple-400 shadow-lg shadow-purple-500/20'
+                                                : 'bg-purple-950/60 hover:bg-purple-900/70 text-purple-200 border-purple-500/40'
+                                        }`}
+                                        title="Switch this tournament to Ranked scoring"
+                                    >
+                                        {switchingCategory ? <RefreshCw size={15} className="animate-spin" /> : <Swords size={15} />}
+                                        <span>{switchingCategory ? 'Switching...' : 'Switch to Ranked Mode'}</span>
+                                    </button>
+                                ) : (
+                                    <button
+                                        onClick={() => handleQuickSwitchCategory(selectedTournament, 'trophy')}
+                                        disabled={switchingCategory}
+                                        className="flex items-center gap-2 px-3.5 py-2 bg-gray-800 hover:bg-gray-700 text-amber-300 border border-amber-500/30 font-bold text-xs rounded-xl transition-all disabled:opacity-50"
+                                        title="Switch this tournament to Trophy Ladder scoring"
+                                    >
+                                        {switchingCategory ? <RefreshCw size={14} className="animate-spin" /> : <Trophy size={14} />}
+                                        <span>{switchingCategory ? 'Switching...' : 'Switch to Trophy'}</span>
+                                    </button>
+                                )}
                                 <button
                                     onClick={() => handleForceSyncAll(selectedTournament.id)}
                                     disabled={syncingPlayer !== null}
