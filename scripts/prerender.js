@@ -302,6 +302,7 @@ async function run() {
   }
 
   const { renderRoute } = require(path.join(SRC_DIR, 'ssr-entry.js'));
+  const { resolveArticleSeoTitle, resolveArticleSeoDescription } = require(path.join(SRC_DIR, 'utils', 'articleSeo.js'));
   const [articles, tournaments] = await Promise.all([
     fetchPublishedArticles(),
     fetchTournaments()
@@ -417,8 +418,8 @@ async function run() {
       .slice(0, 3);
 
     const routePath = `/news/${art.slug}`;
-    const desc = art.seoDescription || art.description || 'Read competitive Brawl Stars and esports news on R7 Esports.';
-    const title = `${art.seoTitle || art.title} | R7 Esports`;
+    const desc = resolveArticleSeoDescription(art);
+    const title = resolveArticleSeoTitle(art);
 
     routesToRender.push({
       route: routePath,

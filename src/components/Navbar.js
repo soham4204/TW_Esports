@@ -104,7 +104,7 @@ const Navbar = () => {
               <span>News & Articles</span>
             </NavLink>
 
-            <NavLink to="/my-account" active={isAccountActive}>
+            <NavLink to="/my-account" active={isAccountActive} rel="nofollow">
               <User size={17} />
               <span>My Account</span>
             </NavLink>
@@ -121,6 +121,7 @@ const Navbar = () => {
               <div className="flex items-center space-x-2">
                 <Link
                   to="/my-account"
+                  rel="nofollow"
                   className="flex items-center space-x-2 px-2 py-1 rounded-lg hover:bg-slate-800 transition"
                   title="My Account"
                 >
@@ -182,12 +183,12 @@ const Navbar = () => {
             <span>News & Articles</span>
           </MobileNavLink>
 
-          <MobileNavLink to="/my-account" active={isAccountActive && location.search !== '?tab=contact' && location.pathname !== '/contactus'}>
+          <MobileNavLink to="/my-account" active={isAccountActive && location.search !== '?tab=contact' && location.pathname !== '/contactus'} rel="nofollow">
             <User size={18} />
             <span>My Account (My Tournaments)</span>
           </MobileNavLink>
 
-          <MobileNavLink to="/my-account?tab=contact" active={location.search === '?tab=contact' || location.pathname === '/contactus'}>
+          <MobileNavLink to="/contactus" active={location.search === '?tab=contact' || location.pathname === '/contactus'}>
             <MessageCircle size={18} />
             <span>Contact Us</span>
           </MobileNavLink>
@@ -207,9 +208,10 @@ const Navbar = () => {
   );
 };
 
-const NavLink = ({ children, to, active }) => (
+const NavLink = ({ children, to, active, rel }) => (
   <Link
     to={to}
+    rel={rel}
     className={`flex items-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 flex-shrink-0 ${
       active
         ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
@@ -220,9 +222,10 @@ const NavLink = ({ children, to, active }) => (
   </Link>
 );
 
-const MobileNavLink = ({ children, to, active }) => (
+const MobileNavLink = ({ children, to, active, rel }) => (
   <Link
     to={to}
+    rel={rel}
     className={`flex items-center space-x-3 px-3.5 py-2.5 rounded-xl text-sm font-bold transition-colors ${
       active
         ? 'bg-blue-600 text-white shadow-md'

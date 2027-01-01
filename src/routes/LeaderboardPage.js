@@ -35,7 +35,7 @@ export default function LeaderboardPage() {
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
 
   useEffect(() => {
-    document.title = 'Leaderboard | R7 Esports';
+    document.title = 'Live Tournament Leaderboards | R7 Esports';
 
     const unsubscribeAuth = auth.onAuthStateChanged(async (currentUser) => {
       setUser(currentUser);
@@ -202,6 +202,18 @@ export default function LeaderboardPage() {
             <p className="text-sm text-slate-400 mt-1">Check back soon for upcoming Brawl Stars cups!</p>
           </div>
         )}
+
+        {/* Informational Scoring Overview (crawlable static overview without freezing live standings) */}
+        <section className="mt-10 bg-slate-900/60 border border-slate-800 rounded-2xl p-6 text-sm text-slate-300 space-y-3">
+          <h2 className="text-base font-black text-white uppercase tracking-wide">
+            How R7 Esports Tournament Leaderboards Work
+          </h2>
+          <p className="text-slate-400 leading-relaxed">
+            Standings update automatically from verified Brawl Stars battle logs collected during each tournament&apos;s active window.
+            In <strong className="text-amber-300">Trophy Ladder</strong> events, points scale with each brawler&apos;s starting trophy bracket, while{' '}
+            <strong className="text-purple-300">Ranked Mode</strong> cups award tier-based points for every Ranked win from Bronze through Pro.
+          </p>
+        </section>
       </div>
 
       <LinkBrawlStarsModal

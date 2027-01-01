@@ -4,6 +4,7 @@ import Navbar from '../components/Navbar';
 import { db, auth } from '../firebase-config';
 import ArticleRenderer from '../components/ArticleRenderer';
 import { getInitialData } from '../utils/prerenderData';
+import { resolveArticleSeoTitle, resolveArticleSeoDescription } from '../utils/articleSeo';
 import { 
   ArrowLeft, 
   Clock, 
@@ -113,7 +114,9 @@ export default function ArticlePage() {
         setLoading(false);
       } catch (err) {
         console.error('Failed to load article:', err);
-        setError('Article not found');
+        if (!hasPreloaded) {
+          setError('Article not found');
+        }
         setLoading(false);
       }
     };
@@ -143,11 +146,11 @@ export default function ArticlePage() {
       existingRobots.remove();
     }
 
-    const pageTitle = `${article.seoTitle || article.title} | R7 Esports`;
+    const pageTitle = resolveArticleSeoTitle(article);
     document.title = pageTitle;
 
     const currentUrl = `https://r7esports.in/news/${article.slug}`;
-    const desc = article.seoDescription || article.description || 'Read competitive Brawl Stars and esports news on R7 Esports.';
+    const desc = resolveArticleSeoDescription(article);
     const imgUrl = article.coverImage || 'https://r7esports.in/favicon.ico';
 
     // Helper: update or create meta tag

@@ -31,6 +31,59 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function safeJsonForHtml(obj) {
+  return JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026');
+}
+
+function toIsoDate(val) {
+  if (!val) return null;
+  try {
+    if (typeof val.toDate === 'function') return val.toDate().toISOString();
+    if (val._seconds) return new Date(val._seconds * 1000).toISOString();
+    if (val.seconds) return new Date(val.seconds * 1000).toISOString();
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  } catch (e) {
+    return null;
+  }
+}
+
+function serializeArticle(doc) {
+  const data = doc.data() || {};
+  return {
+    id: doc.id,
+    ...data,
+    publishedAt: toIsoDate(data.publishedAt),
+    updatedAt: toIsoDate(data.updatedAt),
+    createdAt: toIsoDate(data.createdAt)
+  };
+}
+
+function resolveArticleSeoTitle(article) {
+  const rawTitle = String(article?.title || '').trim();
+  const rawSeoTitle = String(article?.seoTitle || '').trim();
+  if (!rawSeoTitle) {
+    return `${rawTitle || 'Article'} | R7 Esports`;
+  }
+  const isGeneric =
+    /^brawl\s*stars?$/i.test(rawSeoTitle) ||
+    (rawSeoTitle.length < 15 && rawTitle.length > rawSeoTitle.length);
+  const chosen = isGeneric && rawTitle ? rawTitle : rawSeoTitle;
+  return `${chosen} | R7 Esports`;
+}
+
+function resolveArticleSeoDescription(article) {
+  const fallback = 'Read competitive Brawl Stars and esports news on R7 Esports.';
+  const rawDesc = String(article?.description || '').trim();
+  const rawSeoDesc = String(article?.seoDescription || '').trim();
+  if (!rawSeoDesc) return rawDesc || fallback;
+  if (rawSeoDesc.length < 20 && rawDesc.length > rawSeoDesc.length) return rawDesc;
+  return rawSeoDesc;
+}
+
 function readBuildHtml(filename) {
   const filePath = path.join(process.cwd(), 'build', filename);
   if (fs.existsSync(filePath)) {
@@ -43,7 +96,7 @@ function buildFallback404Html() {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>404 - Page Not Found | R7 Esports</title><meta name="robots" content="noindex, nofollow" /></head><body style="background:#020617;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;"><div><h1>404 - Page Not Found</h1><p>The page you are looking for does not exist.</p><a href="/" style="color:#60a5fa;">Back to R7 Esports</a></div></body></html>`;
 }
 
-function injectPageMeta(templateHtml, { title, description, canonical, ogType = 'website', ogImage }) {
+function injectPageMeta(templateHtml, { title, description, canonical, ogType = 'website', ogImage, jsonLd, initialData }) {
   let html = templateHtml;
   html = html.replace(/<meta\s+name="robots"\s+content="[^"]*"\s*\/?>/gi, '');
   html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/gi, '');
@@ -59,13 +112,27 @@ function injectPageMeta(templateHtml, { title, description, canonical, ogType = 
     `<meta property="og:description" content="${escapeHtml(description)}" />`,
     `<meta property="og:url" content="${escapeHtml(canonical)}" />`,
     `<meta property="og:type" content="${escapeHtml(ogType)}" />`,
-    `<meta property="og:site_name" content="R7 Esports" />`
+    `<meta property="og:site_name" content="R7 Esports" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${escapeHtml(title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(description)}" />`
   ];
   if (ogImage) {
     extraTags.push(`<meta property="og:image" content="${escapeHtml(ogImage)}" />`);
+    extraTags.push(`<meta name="twitter:image" content="${escapeHtml(ogImage)}" />`);
+  }
+  if (jsonLd) {
+    extraTags.push(`<script type="application/ld+json">${safeJsonForHtml(jsonLd)}</script>`);
   }
 
-  return html.replace('</title>', `</title>\n  ${extraTags.join('\n  ')}`);
+  html = html.replace('</title>', `</title>\n  ${extraTags.join('\n  ')}`);
+
+  if (initialData) {
+    const dataTag = `<script id="__R7_INITIAL_DATA__" type="application/json">${safeJsonForHtml(initialData)}</script>`;
+    html = html.replace('</body>', `  ${dataTag}\n  </body>`);
+  }
+
+  return html;
 }
 
 function send404(res) {
@@ -93,21 +160,67 @@ module.exports = async (req, res) => {
         return send404(res);
       }
 
-      const art = snap.docs[0].data() || {};
+      const art = serializeArticle(snap.docs[0]);
       const spaHtml = readBuildHtml('_spa.html');
       if (!spaHtml) {
         return send404(res);
       }
 
-      const canonical = `${BASE_URL}/news/${encodeURIComponent(slug)}`;
-      const title = `${art.seoTitle || art.title || 'Article'} | R7 Esports`;
-      const description = art.seoDescription || art.description || 'Read competitive Brawl Stars and esports news on R7 Esports.';
+      let related = [];
+      try {
+        const relSnap = await db.collection('articles')
+          .where('status', '==', 'published')
+          .where('category', '==', art.category || 'Esports News')
+          .limit(5)
+          .get();
+        relSnap.forEach((d) => {
+          if (d.id !== art.id && d.data()?.slug !== slug) {
+            related.push(serializeArticle(d));
+          }
+        });
+        related = related.slice(0, 3);
+      } catch (e) {}
+
+      const canonicalSlug = encodeURIComponent(art.slug || slug);
+      const routePath = `/news/${canonicalSlug}`;
+      const canonical = `${BASE_URL}${routePath}`;
+      const title = resolveArticleSeoTitle(art);
+      const description = resolveArticleSeoDescription(art);
+      const ogImage = art.coverImage || `${BASE_URL}/logo512.png`;
+
       const html = injectPageMeta(spaHtml, {
         title,
         description,
         canonical,
         ogType: 'article',
-        ogImage: art.coverImage || `${BASE_URL}/logo512.png`
+        ogImage,
+        initialData: { route: routePath, article: art, related },
+        jsonLd: {
+          '@context': 'https://schema.org',
+          '@type': 'NewsArticle',
+          headline: art.title || 'Article',
+          description,
+          image: [ogImage],
+          datePublished: art.publishedAt || art.createdAt || new Date().toISOString(),
+          dateModified: art.updatedAt || art.publishedAt || art.createdAt || new Date().toISOString(),
+          author: [{
+            '@type': 'Organization',
+            name: art.author || 'R7 Esports',
+            url: BASE_URL
+          }],
+          publisher: {
+            '@type': 'Organization',
+            name: 'R7 Esports',
+            logo: {
+              '@type': 'ImageObject',
+              url: `${BASE_URL}/logo512.png`
+            }
+          },
+          mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': canonical
+          }
+        }
       });
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');

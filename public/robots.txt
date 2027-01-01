@@ -1,9 +1,8 @@
 # https://www.robotstxt.org/robotstxt.html
 User-agent: *
 Allow: /
+Allow: /api/articles/manage
 Disallow: /admin
-Disallow: /my-account
-Disallow: /my-tournaments
 Disallow: /auth/
 Disallow: /api/
 

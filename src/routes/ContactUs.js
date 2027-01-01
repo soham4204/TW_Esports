@@ -27,6 +27,7 @@ const ContactUsComponent = () => {
         <div className="flex items-center justify-between gap-3">
           <Link
             to="/my-account?tab=contact"
+            rel="nofollow"
             className="inline-flex items-center gap-2 text-sm font-semibold text-slate-400 hover:text-white transition"
           >
             <ArrowLeft size={16} /> My Account
